@@ -228,8 +228,8 @@ def scryfall_image_fallback(scryfall_id: str, size: str = "normal", face: str = 
 
 
 def commander_art_sources(scryfall_id: str | None, image_url: str | None = None) -> list[str]:
-    """Art-only backgrounds; the mirror only hosts full cards."""
-    sources = []
+    """Prefer local artwork, retaining art-only fallbacks for newer printings."""
+    sources = [mirror_image_url(scryfall_id, "art_crop")] if scryfall_id else []
     if image_url and urlparse(image_url).hostname == "cards.scryfall.io":
         crop = re.sub(r"/(?:small|normal|large|png|border_crop)/", "/art_crop/", image_url)
         if "/art_crop/" in crop:

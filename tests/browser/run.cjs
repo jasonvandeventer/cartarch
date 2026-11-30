@@ -11,6 +11,8 @@ let server;
 (async () => {
   const seeded = spawnSync(python, ['-m','pytest','-q','tests/test_audit_regressions.py::test_printing_modal_renders_hover_fallback','tests/test_game_new_deck_picker.py::test_setup_selection_browser_fixture','tests/test_commander_art.py::test_phone_backgrounds_only_request_art_crops','tests/test_playgroup_ratings.py::test_page_replays_chronologically_and_updates_after_result_edit','tests/test_playgroup_ratings.py::test_decks_replay_full_pods_without_merging_pilots_or_unknown_decks'], {env, stdio:'inherit'});
   if (seeded.status !== 0) throw Error('Browser fixture rendering failed');
+  const tablet = spawnSync(python, ['-m','pytest','-q','tests/test_commander_art.py::test_tracker_page_carries_both_partners_fallbacks','tests/test_token_faces.py::test_search_finds_back_face_without_counting_same_named_faces_twice','tests/test_token_faces.py::test_deck_counts_either_face_and_warns_about_shared_physical_stock'], {env, stdio:'inherit'});
+  if (tablet.status !== 0) throw Error('Tablet commander fixture rendering failed');
   const setup = spawnSync(process.execPath, ['tests/browser/game-setup.cjs', path.join(directory, 'game-setup.html')], {env, stdio:'inherit'});
   if (setup.status !== 0) throw Error('Game setup regressions failed');
   fs.symlinkSync(path.resolve('app/static'), path.join(directory,'static'));
@@ -26,6 +28,8 @@ let server;
     if (result.status !== 0) throw Error(`${browser} audit regressions failed`);
     const art = spawnSync(process.execPath,['tests/browser/commander-art.cjs'], {env:{...env,BROWSER:browser},stdio:'inherit'});
     if (art.status !== 0) throw Error(`${browser} commander art regressions failed`);
+    const tokens = spawnSync(process.execPath,['tests/browser/token-faces.cjs'], {env:{...env,BROWSER:browser},stdio:'inherit'});
+    if (tokens.status !== 0) throw Error(`${browser} token face regressions failed`);
     const ratings = spawnSync(process.execPath,['tests/browser/playgroup-ratings.cjs'], {env:{...env,BROWSER:browser},stdio:'inherit'});
     if (ratings.status !== 0) throw Error(`${browser} ratings regressions failed`);
   }

@@ -33,6 +33,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.deck_service import get_deck, get_deck_produced_tokens_for_goldfish
 from app.dependencies import IMAGE_MIRROR_BASE_URL, get_current_user, get_db_session, render
 from app.models import Card, DeckTokenRequirement, InventoryRow, TokenInventory, User
+from app.token_service import token_face_metadata
 
 router = APIRouter()
 
@@ -161,6 +162,11 @@ def goldfish_page(
         )
         for req in reqs:
             ti: TokenInventory | None = req.token_inventory
+            face = (
+                token_face_metadata(ti, req.token_name)
+                if ti and ti.user_id == current_user.id
+                else {}
+            )
             tokens_manual.append(
                 {
                     "requirement_id": req.id,
@@ -168,11 +174,11 @@ def goldfish_page(
                     "quantity_needed": int(req.quantity_needed or 1),
                     # Joined-row fields when the requirement links a real
                     # TokenInventory row; null when loose name-only.
-                    "type_line": (ti.type_line if ti else None),
-                    "image_url": (ti.image_url if ti else None),
-                    "scryfall_id": (ti.scryfall_id if ti else None),
-                    "set_code": (ti.set_code if ti else None),
-                    "collector_number": (ti.collector_number if ti else None),
+                    "type_line": face.get("type_line"),
+                    "image_url": face.get("image_url"),
+                    "scryfall_id": face.get("scryfall_id"),
+                    "set_code": face.get("set_code"),
+                    "collector_number": face.get("collector_number"),
                 }
             )
     except Exception:

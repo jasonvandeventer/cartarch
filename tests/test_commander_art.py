@@ -20,6 +20,7 @@ from __future__ import annotations
 import itertools
 
 from app import game_service
+from app.dependencies import mirror_image_url
 from app.models import Card, Deck, DeckCommander, Game, GameSeat, InventoryRow, StorageLocation
 
 _seq = itertools.count(1)
@@ -94,7 +95,7 @@ def test_an_anchor_only_deck_gets_art_on_the_tablet(db, user):
 
     urls = game_service.get_seat_commander_image_sources(db, game)
 
-    assert urls[game.seats[0].id][0][0] == card.image_url.replace("/normal/", "/art_crop/")
+    assert urls[game.seats[0].id][0][0] == mirror_image_url(card.scryfall_id, "art_crop")
 
 
 def test_an_anchor_only_deck_gets_art_on_the_phone(db, user):
@@ -147,7 +148,7 @@ def test_a_tagged_row_still_wins_over_the_anchor(db, user):
 
     assert game_service.get_seat_commander_image_sources(db, game)[game.seats[0].id][0][
         0
-    ] == tagged.image_url.replace("/normal/", "/art_crop/")
+    ] == mirror_image_url(tagged.scryfall_id, "art_crop")
 
 
 def test_two_commanders_are_capped_at_two(db, user):
@@ -169,17 +170,15 @@ def test_a_seat_with_no_deck_has_no_art(db, user):
     assert game_service.get_seat_commander_scryfall_ids(db, g)[g.seats[0].id] is None
 
 
-def test_a_commander_with_no_cached_image_uses_art_redirect(db, user):
+def test_a_commander_with_no_cached_image_uses_mirrored_art(db, user):
     card = _card(db, "No Art Yet")
     card.image_url = None
     db.commit()
     game = _game_with(db, user, _deck(db, user, "Artless", anchor=[card]))
 
-    from app.dependencies import scryfall_image_fallback
-
     assert game_service.get_seat_commander_image_sources(db, game)[game.seats[0].id][0][
         0
-    ] == scryfall_image_fallback(card.scryfall_id, "art_crop")
+    ] == mirror_image_url(card.scryfall_id, "art_crop")
     # The phone can also request art without a cached image URL.
     assert game_service.get_seat_commander_scryfall_ids(db, game)[game.seats[0].id]
 
@@ -198,7 +197,7 @@ def test_a_borrowed_deck_resolves_against_its_OWNER(db, user):
 
     assert game_service.get_seat_commander_image_sources(db, game)[game.seats[0].id][0][
         0
-    ] == card.image_url.replace("/normal/", "/art_crop/")
+    ] == mirror_image_url(card.scryfall_id, "art_crop")
 
 
 # ── The tablet has to NOTICE ────────────────────────────────────────────────
@@ -244,6 +243,7 @@ def test_tracker_page_carries_both_partners_fallbacks(client, db, user):
     sources = json.loads(re.search(r"commanderImageSources: (.+),", response.text)[1])
     assert sources == [
         [
+            mirror_image_url(c.scryfall_id, "art_crop"),
             c.image_url.replace("/normal/", "/art_crop/"),
             scryfall_image_fallback(c.scryfall_id, "art_crop"),
         ]
@@ -251,19 +251,26 @@ def test_tracker_page_carries_both_partners_fallbacks(client, db, user):
     ]
     assert "/static/background-art.js?v=" in response.text
     assert "commanderImageUrls" not in response.text
+    import os
+    from pathlib import Path
+
+    if directory := os.environ.get("AUDIT_BROWSER_FIXTURES"):
+        Path(directory, "commander-tablet.html").write_text(response.text)
 
 
 def test_art_sources_never_fall_back_to_a_full_card():
     from app.dependencies import commander_art_sources
 
+    mirror = "https://img.cartarch.com/example/art_crop.jpg"
     fallback = "https://api.scryfall.com/cards/example?format=image&version=art_crop"
     for size in ("small", "normal", "large", "png", "border_crop", "art_crop"):
         ext = "png" if size == "png" else "jpg"
         assert commander_art_sources(
             "example", f"https://cards.scryfall.io/{size}/front/a/b/example.{ext}?123"
-        ) == ["https://cards.scryfall.io/art_crop/front/a/b/example.jpg?123", fallback]
+        ) == [mirror, "https://cards.scryfall.io/art_crop/front/a/b/example.jpg?123", fallback]
     assert commander_art_sources("example", "https://img.cartarch.com/example/normal.jpg") == [
-        fallback
+        mirror,
+        fallback,
     ]
     assert commander_art_sources(None, None) == []
 
@@ -277,7 +284,10 @@ def test_phone_backgrounds_only_request_art_crops(client, db, user):
 
     card = _card(db, "Phone Art")
     game = _game_with(db, user, _deck(db, user, "Phone art deck", tagged=[card]))
-    expected = [f"https://api.scryfall.com/cards/{card.scryfall_id}?format=image&version=art_crop"]
+    expected = [
+        mirror_image_url(card.scryfall_id, "art_crop"),
+        f"https://api.scryfall.com/cards/{card.scryfall_id}?format=image&version=art_crop",
+    ]
     for status in ("created", "in_progress"):
         game.status = status
         db.commit()
@@ -289,7 +299,8 @@ def test_phone_backgrounds_only_request_art_crops(client, db, user):
         if status == "created":
             sources = json.loads(re.search(r"const ART_SOURCES = (.+);", response.text)[1])
             assert sources == [
-                "https://api.scryfall.com/cards/__SID__?format=image&version=art_crop"
+                "https://img.cartarch.com/__SID__/art_crop.jpg",
+                "https://api.scryfall.com/cards/__SID__?format=image&version=art_crop",
             ]
         if directory := os.environ.get("AUDIT_BROWSER_FIXTURES"):
             Path(directory, f"commander-{status}.html").write_text(response.text)

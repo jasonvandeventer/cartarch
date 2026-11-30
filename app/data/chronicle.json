@@ -1,5 +1,18 @@
 [
   {
+    "version": "4.20.13",
+    "date": "2026-11-30",
+    "added": [],
+    "refined": [
+      "Token inventory searches both faces and clearly labels physical quantities. Deck requirements identify when different token needs share the same cards."
+    ],
+    "resolved": [
+      "Commander backgrounds prefer mirrored artwork and retry failed loads when a device reconnects or returns to the page, including partner commanders.",
+      "Back-face token requirements use the matching face in the playtester. Automatic token tracking aggregates multiple matching holdings instead of selecting an arbitrary printing."
+    ],
+    "archivist_note": "We made commander art recover from interrupted connections and kept both token faces tied to one physical supply."
+  },
+  {
     "version": "4.20.12",
     "date": "2026-11-19",
     "added": [],

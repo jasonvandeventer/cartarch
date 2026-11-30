@@ -950,7 +950,7 @@ def get_deck_record(session: Session, deck_id: int) -> dict[str, int]:
 def get_seat_commander_image_sources(session: Session, game: Game) -> dict[int, list[list[str]]]:
     """Per seat, up to two commanders' ordered background-image candidates.
 
-    Prefer the cached art crop, then Scryfall's art-crop redirect.
+    Prefer mirrored artwork, then the cached crop and Scryfall's art-crop redirect.
     No request-path fetching and no full-card fallback.
     """
     from app.dependencies import commander_art_sources

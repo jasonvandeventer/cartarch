@@ -25,9 +25,11 @@ function setTimeout(callback, delay) {
 }
 function clearTimeout(id) { timers.delete(id); }
 global.Image = class { constructor() { images.push(this); } };
-const document = {addEventListener() {}};
+const events = {};
+const window = {addEventListener(name, callback) {events[name] = callback;}};
+const document = {hidden:false, addEventListener(name, callback) {events[name] = callback;}};
 const values = {};
-const el = {style: {
+const el = {isConnected:true, style: {
   removeProperty(p) {delete values[p];},
   setProperty(p, v) {values[p] = v;}
 }};
@@ -64,6 +66,14 @@ images.at(-1).onerror();
 assert.equal(images.length, count); // exhaustion must not loop
 assert.equal(values.primary, undefined);
 assert.equal(timers.size, 0);
+events.online();
+assert.equal(images.length, count + 1);
+assert.equal(images.at(-1).src, 'fail1');
+images.at(-1).onload();
+assert.equal(values.primary, 'url("fail1")');
+events.visibilitychange();
+assert.equal(images.length, count + 1); // loaded art must not be requested again
+assert.equal(values.secondary, 'url("partner-fallback")');
 setBackgroundArt(el, 'primary', ['stalled', 'working-mirror']);
 const stalled = images.at(-1);
 assert.equal(stalled.src, 'stalled');

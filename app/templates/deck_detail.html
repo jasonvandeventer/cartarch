@@ -1027,6 +1027,7 @@
       {% include "_activity_panel.html" %}
       <section class="panel token-needs-panel">
         <h3 class="panel-title"><span class="deck-detail-section-mark">§</span> Tokens Needed</h3>
+        <p class="muted">Owned counts include either face. Shared cards can represent only one face at a time; name matches may include different token variants.</p>
         {% if token_requirements %}
           <div class="table-wrap">
             <table>
@@ -1054,9 +1055,12 @@
                     <td>{{ r.owned }}</td>
                     <td>{{ r.location or '—' }}</td>
                     <td>
-                      {% if r.deficit == 0 %}
+                      {% if r.shared_with %}
+                        <span class="muted">Shares physical cards with {{ r.shared_with | join(', ') }} — check quantities</span>
+                      {% endif %}
+                      {% if r.deficit == 0 and not r.shared_with %}
                         <span class="token-status-ok">OK</span>
-                      {% else %}
+                      {% elif r.deficit > 0 %}
                         <span class="token-status-missing">Missing {{ r.deficit }}</span>
                       {% endif %}
                     </td>
@@ -1122,7 +1126,10 @@
                    required
                    list="token-name-options">
             <datalist id="token-name-options">
-              {% for t in token_inventory_options %}<option value="{{ t.name }}">{% endfor %}
+              {% for t in token_inventory_options %}
+                <option value="{{ t.name }}">
+                {% if t.is_double_sided and t.back_name %}<option value="{{ t.back_name }}">{% endif %}
+              {% endfor %}
               </datalist>
               <input type="number"
                      name="quantity_needed"
@@ -1135,6 +1142,7 @@
                 {% for t in token_inventory_options %}
                   <option value="{{ t.id }}">
                     {{ t.name }}
+                    {% if t.is_double_sided and t.back_name %}/ {{ t.back_name }}{% endif %}
                     {% if t.subtype %}({{ t.subtype }}){% endif %}
                     · qty {{ t.quantity }}
                   </option>

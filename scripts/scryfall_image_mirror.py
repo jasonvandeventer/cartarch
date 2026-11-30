@@ -2,7 +2,7 @@
 """
 scryfall_image_mirror.py — Eager mirror of Scryfall card images.
 
-Downloads display images (small, normal, large, png) and art_crop corpus
+Downloads display images (small, normal, large, png, art_crop) and an optional art corpus
 for every printing in Scryfall's default_cards bulk dataset.
 
 Prefer this repo's interpreter, whose only third-party need here (`requests`)
@@ -59,7 +59,7 @@ logging.basicConfig(
 log = logging.getLogger("mirror")
 
 SCRYFALL_BULK_API = "https://api.scryfall.com/bulk-data"
-DISPLAY_SIZES = ("small", "normal", "large", "png")
+DISPLAY_SIZES = ("small", "normal", "large", "png", "art_crop")
 RETRY_CODES = {429, 500, 502, 503, 504}
 MAX_RETRIES = 5
 BACKOFF_BASE = 2.0

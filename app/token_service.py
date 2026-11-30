@@ -8,39 +8,67 @@ inventory_rows.
 
 from __future__ import annotations
 
-from sqlalchemy import func, or_
+from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.audit_service import log_transaction
-from app.models import Card, DeckTokenRequirement, InventoryRow, TokenInventory
+from app.models import Card, Deck, DeckTokenRequirement, InventoryRow, TokenInventory
 from app.timeutil import utc_now
+
+
+def _token_name_matches(name: str, *, partial: bool = False):
+    """Match either face without duplicating a physical inventory row."""
+    front = TokenInventory.name
+    back = TokenInventory.back_name
+    if partial:
+        front_match, back_match = (
+            front.icontains(name, autoescape=True),
+            back.icontains(name, autoescape=True),
+        )
+    else:
+        front_match, back_match = (
+            func.lower(front) == name.lower(),
+            func.lower(back) == name.lower(),
+        )
+    return or_(front_match, and_(TokenInventory.is_double_sided.is_(True), back_match))
+
+
+def token_face_metadata(token: TokenInventory, name: str) -> dict:
+    """A linked back face must never borrow the front's image or printing ID."""
+    back = (
+        token.is_double_sided
+        and (token.back_name or "").casefold() == name.strip().casefold()
+        and token.name.casefold() != name.strip().casefold()
+    )
+    return {
+        "type_line": None if back else token.type_line,
+        "image_url": token.back_image_url if back else token.image_url,
+        "scryfall_id": None if back else token.scryfall_id,
+        "set_code": token.back_set_code if back else token.set_code,
+        "collector_number": token.back_collector_number if back else token.collector_number,
+    }
 
 
 def resolve_token_inventory_id_by_name(
     session: Session, user_id: int, token_name: str
 ) -> int | None:
-    """Case-insensitive lookup of the user's TokenInventory by name.
-
-    Returns the matching ``TokenInventory.id`` when the user owns a token
-    with the given name (case-insensitive), else ``None``. Used by the
-    v3.30.9 suggestion-side "+ Track" path so an auto-detected token that
-    the user already catalogued on /tokens links its DeckTokenRequirement
-    to that inventory row automatically; an auto-detected token the user
-    doesn't yet own becomes a loose name-only requirement (null link), a
-    first-class case the v3.30.8 docs already record.
-    """
+    """Link a unique owned match on either face; otherwise aggregate by name."""
     name = (token_name or "").strip()
     if not name:
         return None
-    row = (
+    rows = (
         session.query(TokenInventory.id)
         .filter(
             TokenInventory.user_id == user_id,
-            func.lower(TokenInventory.name) == name.lower(),
+            _token_name_matches(name),
+            TokenInventory.quantity > 0,
         )
-        .first()
+        .order_by(TokenInventory.id)
+        .limit(2)
+        .all()
     )
-    return row[0] if row else None
+    # Multiple matching printings stay name-matched so their quantities aggregate.
+    return rows[0][0] if len(rows) == 1 else None
 
 
 def deck_requirement_exists_for_name(session: Session, deck_id: int, token_name: str) -> bool:
@@ -80,7 +108,7 @@ def list_tokens(
         .filter(TokenInventory.user_id == user_id)
     )
     if name_filter.strip():
-        q = q.filter(TokenInventory.name.ilike(f"%{name_filter.strip()}%"))
+        q = q.filter(_token_name_matches(name_filter.strip(), partial=True))
     if subtype_filter.strip():
         q = q.filter(TokenInventory.subtype.ilike(f"%{subtype_filter.strip()}%"))
     if storage_location_id is not None:
@@ -147,7 +175,11 @@ def create_token(
     if quantity < 0:
         raise ValueError("Quantity cannot be negative")
 
-    is_double_sided = _infer_double_sided(is_double_sided, back_set_code, back_collector_number)
+    is_double_sided = _infer_double_sided(
+        is_double_sided or bool(back_name and back_name.strip()),
+        back_set_code,
+        back_collector_number,
+    )
 
     token = TokenInventory(
         user_id=user_id,
@@ -206,7 +238,7 @@ def update_token(
     # left them untouched, the row's final state should satisfy the invariant
     # "back fields populated → is_double_sided=True".
     token.is_double_sided = _infer_double_sided(
-        bool(token.is_double_sided),
+        bool(token.is_double_sided or token.back_name),
         token.back_set_code,
         token.back_collector_number,
     )
@@ -264,6 +296,11 @@ def add_deck_token_requirement(
         raise ValueError("Token name is required")
     if quantity_needed < 1:
         raise ValueError("Quantity needed must be at least 1")
+    if token_inventory_id is not None:
+        deck = session.get(Deck, deck_id)
+        token = session.get(TokenInventory, token_inventory_id)
+        if not deck or not token or token.user_id != deck.user_id:
+            raise ValueError("Token must belong to the deck owner")
     req = DeckTokenRequirement(
         deck_id=deck_id,
         token_name=token_name.strip(),
@@ -298,35 +335,39 @@ def deck_token_status(session: Session, deck_id: int, user_id: int) -> list[dict
     For each DeckTokenRequirement, compute owned count by:
       - If token_inventory_id is set: that row's quantity (and its location).
       - Else: sum of TokenInventory.quantity across all rows for this user
-        whose name (case-insensitive) matches token_name. Location is shown
+        whose front or back name (case-insensitive) matches token_name. Location is shown
         only if a single storage location holds them all.
     """
     reqs = list_deck_token_requirements(session, deck_id)
     out: list[dict] = []
+    used_rows: dict[int, set[int]] = {}
     for r in reqs:
         owned = 0
         location_label: str | None = None
 
-        if r.token_inventory_id and r.token_inventory:
-            owned = r.token_inventory.quantity
-            if r.token_inventory.storage_location:
-                location_label = r.token_inventory.storage_location.name
+        if r.token_inventory_id:
+            rows = (
+                [r.token_inventory]
+                if r.token_inventory and r.token_inventory.user_id == user_id
+                else []
+            )
         else:
             rows = (
                 session.query(TokenInventory)
                 .options(joinedload(TokenInventory.storage_location))
                 .filter(
                     TokenInventory.user_id == user_id,
-                    TokenInventory.name.ilike(r.token_name),
+                    _token_name_matches(r.token_name),
                 )
                 .all()
             )
-            owned = sum(row.quantity for row in rows)
-            locs = {row.storage_location.name for row in rows if row.storage_location is not None}
-            if len(locs) == 1:
-                location_label = next(iter(locs))
-            elif len(locs) > 1:
-                location_label = f"{len(locs)} locations"
+        owned = sum(row.quantity for row in rows)
+        used_rows[r.id] = {row.id for row in rows if row.quantity > 0}
+        locs = {row.storage_location.name for row in rows if row.storage_location is not None}
+        if len(locs) == 1:
+            location_label = next(iter(locs))
+        elif len(locs) > 1:
+            location_label = f"{len(locs)} locations"
 
         deficit = max(0, r.quantity_needed - owned)
         out.append(
@@ -340,6 +381,15 @@ def deck_token_status(session: Session, deck_id: int, user_id: int) -> list[dict
                 "status": "ok" if deficit == 0 else f"missing {deficit}",
                 "notes": r.notes,
                 "linked_token_id": r.token_inventory_id,
+                "shared_with": [],
+            }
+        )
+    for item in out:
+        item["shared_with"] = sorted(
+            {
+                other["token_name"]
+                for other in out
+                if other["id"] != item["id"] and used_rows[item["id"]] & used_rows[other["id"]]
             }
         )
     return out

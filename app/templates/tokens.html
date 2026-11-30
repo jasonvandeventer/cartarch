@@ -22,7 +22,7 @@
       <p class="pagehead-tagline">
         Lightweight tracking for the physical tokens you actually use at the
         table — every Treasure, Pest, and double-sided helper, kept exactly
-        as found in the box.
+        as found in the box. Each entry counts physical cards; front and back share that quantity.
       </p>
       <div class="tokens-actions" style="margin-top: 1rem">
         <p class="tokens-stat-line"><strong>{{ tokens|length }}</strong>entries</p>
@@ -54,11 +54,12 @@
       <input type="text"
              name="name"
              value="{{ name }}"
-             placeholder="Name (e.g. Treasure)">
+             placeholder="Either face (e.g. Treasure)"
+             aria-label="Search either token face">
       <input type="text"
              name="subtype"
              value="{{ subtype }}"
-             placeholder="Subtype"
+             placeholder="Front subtype"
              list="subtype-list">
       <datalist id="subtype-list">
         {% for st in subtypes %}<option value="{{ st }}">{% endfor %}
@@ -90,7 +91,7 @@
             <tr>
               <th>Token</th>
               <th class="col-priority-low">Subtype</th>
-              <th>Qty</th>
+                <th>Physical qty</th>
               <th class="col-priority-mid">Location</th>
               <th class="col-priority-low">Notes</th>
               <th></th>
@@ -155,7 +156,7 @@
                         <input type="text" name="name" value="{{ t.name }}" required>
                         <label>Subtype</label>
                         <input type="text" name="subtype" value="{{ t.subtype or '' }}">
-                        <label>Quantity</label>
+                        <label>Physical quantity (both faces share this count)</label>
                         <input type="number" name="quantity" value="{{ t.quantity }}" min="0">
                         <label>Finish</label>
                         <select name="finish">
@@ -246,7 +247,7 @@
   {% else %}
     <section class="panel">
       <p class="muted">
-        No tokens yet. <a href="/tokens/new">Add your first token</a> — Pest x12, Treasure x30, whatever you actually have on hand.
+        No tokens match. <a href="/tokens/new">Add a token</a> or <a href="/tokens">clear the filters</a>.
       </p>
     </section>
   {% endif %}
