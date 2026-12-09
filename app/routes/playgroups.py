@@ -153,6 +153,8 @@ def playgroups_detail(
 
     open_session = session_service.get_open_session(session, playgroup_id)
     open_session_games = len(open_session.games) if open_session else 0
+    card_query = request.query_params.get("card_q", "").strip()[:255]
+    card_search = svc.search_member_cards(session, playgroup_id, current_user.id, card_query)
     return render(
         request,
         "playgroup_detail.html",
@@ -169,10 +171,31 @@ def playgroups_detail(
             "open_session_games": open_session_games,
             "shares": shares,
             "member_wishlists": member_wishlists,
+            "card_query": card_query,
+            "card_search": card_search,
+            "share_card_ownership": svc.require_membership(
+                session, current_user.id, playgroup_id
+            ).share_card_ownership,
             "error": error,
             "success": success,
         },
     )
+
+
+@router.post("/{playgroup_id}/card-sharing")
+def playgroups_card_sharing(
+    playgroup_id: int,
+    enabled: bool = Form(False),
+    session: Session = Depends(get_db_session),
+    current_user: User = Depends(get_current_user),
+    _: None = CsrfRequired,
+):
+    member = svc.require_membership(session, current_user.id, playgroup_id)
+    if member is None:
+        return RedirectResponse(url="/playgroups?error=not_a_member", status_code=303)
+    member.share_card_ownership = enabled
+    session.commit()
+    return RedirectResponse(url=f"/playgroups/{playgroup_id}#card-search", status_code=303)
 
 
 @router.get("/{playgroup_id}/ratings")

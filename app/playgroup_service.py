@@ -1045,7 +1045,81 @@ def handle_user_deletion(session: Session, user_id: int) -> None:
     session.flush()
 
 
+def search_member_cards(session: Session, playgroup_id: int, viewer_id: int, query: str):
+    """Ownership and price ranges; membership and consent checked on every search."""
+    from app.deck_service import name_relevance_rank
+    from app.models import Card, InventoryRow
+    from app.pricing import inventory_unit_price_expr
+
+    if require_membership(session, viewer_id, playgroup_id) is None:
+        return None
+    query = query.strip()
+    if not query:
+        return {"cards": [], "has_more": False}
+    unit_price = func.nullif(inventory_unit_price_expr(), 0)
+    owned = (
+        session.query(
+            Card.name,
+            InventoryRow.user_id,
+            func.sum(InventoryRow.quantity).label("quantity"),
+            func.min(unit_price).label("price_min"),
+            func.max(unit_price).label("price_max"),
+            func.sum(case((unit_price.is_(None), InventoryRow.quantity), else_=0)).label(
+                "unpriced_quantity"
+            ),
+        )
+        .join(InventoryRow, InventoryRow.card_id == Card.id)
+        .join(PlaygroupMember, PlaygroupMember.user_id == InventoryRow.user_id)
+        .join(User, User.id == InventoryRow.user_id)
+        .filter(
+            PlaygroupMember.playgroup_id == playgroup_id,
+            PlaygroupMember.share_card_ownership.is_(True),
+            InventoryRow.user_id != viewer_id,
+            InventoryRow.is_proxy.is_(False),
+            InventoryRow.quantity > 0,
+            User.is_active.is_(True),
+            Card.name.icontains(query, autoescape=True),
+        )
+        .group_by(Card.name, InventoryRow.user_id)
+        .subquery()
+    )
+    # Cap names, not owners: every owner of a displayed card must survive the cap.
+    names = [
+        row.name
+        for row in session.query(owned.c.name)
+        .group_by(owned.c.name)
+        .order_by(name_relevance_rank(owned.c.name, query), owned.c.name)
+        .limit(51)
+    ]
+    cards = {name: {"name": name, "owners": []} for name in names[:50]}
+    if cards:
+        for name, quantity, price_min, price_max, unpriced_quantity, owner in (
+            session.query(
+                owned.c.name,
+                owned.c.quantity,
+                owned.c.price_min,
+                owned.c.price_max,
+                owned.c.unpriced_quantity,
+                User,
+            )
+            .join(User, User.id == owned.c.user_id)
+            .filter(owned.c.name.in_(cards))
+            .order_by(User.id)
+        ):
+            cards[name]["owners"].append(
+                {
+                    "label": owner.player_label,
+                    "quantity": quantity,
+                    "price_min": price_min,
+                    "price_max": price_max,
+                    "unpriced_quantity": unpriced_quantity,
+                }
+            )
+    return {"cards": list(cards.values()), "has_more": len(names) > 50}
+
+
 __all__ = [
+    "search_member_cards",
     "CANONICAL_PLAYGROUP_ROLES",
     "DEFAULT_PLAYGROUP_ROLE",
     "co_members_of",

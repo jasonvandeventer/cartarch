@@ -1851,6 +1851,10 @@ class PlaygroupMember(Base):
     role: Mapped[str] = mapped_column(String(16), default="member", nullable=False)
     joined_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
 
+    share_card_ownership: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+
     playgroup: Mapped[Playgroup] = relationship(back_populates="members")
     user: Mapped[User] = relationship(foreign_keys=[user_id], overlaps="playgroup_memberships")
 

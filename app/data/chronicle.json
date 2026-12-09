@@ -1,5 +1,16 @@
 [
   {
+    "version": "4.20.14",
+    "date": "2026-12-08",
+    "added": [
+      "Playgroup members can search consenting members’ owned cards across all printings, with copy counts and estimated USD prices to help compare trades.",
+      "Card search sharing is opt-in for each playgroup and can be turned off at any time. Storage locations and private notes remain hidden."
+    ],
+    "refined": [],
+    "resolved": [],
+    "archivist_note": "We made it easier to find a card around the table and compare its value, while leaving each member in control of sharing their collection."
+  },
+  {
     "version": "4.20.13",
     "date": "2026-11-30",
     "added": [],

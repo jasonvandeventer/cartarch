@@ -45,6 +45,41 @@
     </section>
   {% endif %}
 
+  <section class="panel" id="card-search">
+    <h3 class="panel-title">Find a card in your playgroup</h3>
+    <p class="muted">Search other members who have opted in. All printings and finishes count, including cards in decks; proxies are excluded. Prices are estimates in USD per copy for the printings and finishes owned. Owning a card does not mean it is available to trade.</p>
+    <form method="get" action="/playgroups/{{ playgroup.id }}" class="stack-form">
+      <label for="pg-card-query">Card name</label>
+      <input type="search" id="pg-card-query" name="card_q" value="{{ card_query }}" maxlength="255" placeholder="e.g. Sol Ring" required>
+      <button type="submit" class="btn-like">Search cards</button>
+    </form>
+    {% if card_query %}
+      {% if card_search.cards %}
+        {% if card_search.has_more %}<p class="muted">Showing the first 50 matching card names. Narrow your search to see more.</p>{% endif %}
+        <ul class="playgroup-card-results">
+          {% for card in card_search.cards %}
+            <li><strong>{{ card.name }}</strong>
+              <ul>{% for owner in card.owners %}<li>{{ owner.label }} — {{ owner.quantity }} {{ 'copy' if owner.quantity == 1 else 'copies' }}
+                {% if owner.price_min is not none %}
+                  · ${{ '%.2f' | format(owner.price_min) }}{% if owner.price_max != owner.price_min %}–${{ '%.2f' | format(owner.price_max) }}{% endif %} each
+                  {% if owner.unpriced_quantity %}({{ owner.unpriced_quantity }} unpriced){% endif %}
+                {% else %}· Price unavailable{% endif %}
+              </li>{% endfor %}</ul>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p>No copies found among other members who have opted in.</p>
+      {% endif %}
+    {% endif %}
+    <form method="post" action="/playgroups/{{ playgroup.id }}/card-sharing" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label><input type="checkbox" name="enabled" value="true" {% if share_card_ownership %}checked{% endif %}> Let this playgroup search my owned cards</label>
+      <p class="muted">Shares card names, copy counts, and estimated prices with this group only. Locations and notes stay private. Uncheck and save to stop sharing.</p>
+      <button type="submit" class="btn-like">Save sharing preference</button>
+    </form>
+  </section>
+
   {# ── Join code block (visible to all members; owner has controls) ── #}
   <section class="panel playgroup-code-panel">
     <h3 class="panel-title">Join code</h3>
