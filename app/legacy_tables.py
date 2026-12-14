@@ -218,3 +218,21 @@ scryfall_cards = Table(
     Index("ix_scryfall_cards_set_collector", "set_code", "collector_number"),
     Index("ix_scryfall_cards_name", "name"),
 )
+
+
+# v5: separate append-only evaluation snapshots. Legacy readers remain unchanged.
+commander_evaluations = Table(
+    "commander_evaluations",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("deck_id", Integer, ForeignKey("decks.id", ondelete="CASCADE"), nullable=False),
+    Column("ruleset_id", String(32), nullable=False),
+    Column("list_version", String(32), nullable=False),
+    Column("engine_version", String(32), nullable=False),
+    Column("input_fingerprint", String(64), nullable=False),
+    Column("floor", Integer),
+    Column("complete", Boolean, nullable=False),
+    Column("payload", Text, nullable=False),
+    Column("generated_at", UTCDateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")),
+    Index("ix_commander_evaluations_deck", "deck_id", "id"),
+)

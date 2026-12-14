@@ -7,8 +7,8 @@ Production publication requires explicit owner approval. No production tags or m
 ## Ledger
 - [x] Static audit of bracket service, schema, deck routes, refresh daemon, GC sync and GitOps configuration.
 - [x] Inactive December 14 reference dataset committed.
-- [ ] Verify dataset tests and existing regression suite through PR CI.
-- [ ] Add additive schema and separate versioned evaluation storage.
+- [x] Verify dataset tests and existing regression suite through PR CI (49341237267).
+- [ ] Validate additive snapshot schema and repository through CI (implementation committed).
 - [ ] Implement pure evaluator, canonical resolved decklist, intent evidence and independent freshness/retry.
 - [ ] Integrate UI, legality refresh, cleanup and public/API compatibility.
 - [ ] Rehearse fresh installation, upgrade and v4 rollback on expanded schema.
@@ -35,3 +35,5 @@ Keep legacy estimates and active GC rows readable by v4; do not overwrite declar
 ## Verification
 Official source: https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
 Existing PR CI uses verify.yml: lint, SQLite/Postgres suite, migration rehearsal, browser and built image. This initial PR adds only inactive data, tests and documentation; existing suite results are a compatibility baseline, not an exact unmodified baseline run. No live cluster or production database verification yet.
+
+Standalone evaluator CI passed in run 49347539324. Snapshot storage is inactive; intent persistence, legacy archival, and runtime integration remain pending.
