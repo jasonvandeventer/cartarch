@@ -255,7 +255,9 @@ async def lifespan(app: FastAPI):
         _daemon_threads.append(thread)
 
     if os.getenv("COMMANDER_V5_SHADOW", "false").lower() == "true":
-        thread = threading.Thread(target=_commander_shadow_loop, daemon=True, name="commander-shadow")
+        thread = threading.Thread(
+            target=_commander_shadow_loop, daemon=True, name="commander-shadow"
+        )
         thread.start()
         _daemon_threads.append(thread)
 
