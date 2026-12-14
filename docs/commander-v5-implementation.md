@@ -1,0 +1,37 @@
+# Commander bracket modernization — v5.0.0
+
+Baseline: v4.20.14, 9eaf19f2784aac4a999abbd4d937d8236d7febdf.
+Branch: feat/commander-brackets-v5.
+Production publication requires explicit owner approval. No production tags or merges during isolated preparation.
+
+## Ledger
+- [x] Static audit of bracket service, schema, deck routes, refresh daemon, GC sync and GitOps configuration.
+- [x] Inactive December 14 reference dataset committed.
+- [ ] Verify dataset tests and existing regression suite through PR CI.
+- [ ] Add additive schema and separate versioned evaluation storage.
+- [ ] Implement pure evaluator, canonical resolved decklist, intent evidence and independent freshness/retry.
+- [ ] Integrate UI, legality refresh, cleanup and public/API compatibility.
+- [ ] Rehearse fresh installation, upgrade and v4 rollback on expanded schema.
+- [ ] Shadow comparison and development acceptance.
+- [ ] Owner review and approval before production publication.
+
+## Constraints
+Keep legacy estimates and active GC rows readable by v4; do not overwrite declarations or historical findings. Keep one current legacy estimate per deck. No destructive migrations. Separate ruleset, GC list and engine versions. No network on read paths. Distinguish objective floor, uncertain combo/extra-turn intent and advisory signals. Brackets are matchmaking expectations, not format legality.
+
+## Audit findings to address
+- The legacy bracket service is marked deprecated but still active.
+- GC list date alone is insufficient for freshness; include rules, categories, deck fingerprint and intent.
+- Legacy seed fallback is incomplete; deterministic official dataset must be authoritative for v5.
+- GC sync has no categories; use report-only comparison until a reviewed dataset is available.
+- Failed bracket calculation after combo commit can be skipped forever; retry independently.
+- Spellbook cache key conflates commander and main roles; separate them.
+- Bracket signal gathering uses physical inventory rather than resolved shared-card decklist.
+- Manual refresh can consume stale combo payloads.
+- Multiple rows in legacy estimate table break assumptions in batched readers; use separate storage.
+- Preserve account deletion, deck retirement, placeholder handling, performance and privacy.
+- Production updater follows semver without explicit major constraint; main publishes dev; version tags publish production-eligible images.
+- Production PreSync runs Alembic; rollback runbook leaves schema at head. Test actual old binary on expanded schema; primary automatic retraction is unverified.
+
+## Verification
+Official source: https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026
+Existing PR CI uses verify.yml: lint, SQLite/Postgres suite, migration rehearsal, browser and built image. This initial PR adds only inactive data, tests and documentation; existing suite results are a compatibility baseline, not an exact unmodified baseline run. No live cluster or production database verification yet.
