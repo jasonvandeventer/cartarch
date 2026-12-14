@@ -64,9 +64,7 @@ def evaluate(
     for tier in rules["brackets"][1:]:
         limit = tier["max_game_changers"]
         fast_limit = tier["max_permanent_fast_mana_game_changers"]
-        if (limit is None or len(gc) <= limit) and (
-            fast_limit is None or len(fast) <= fast_limit
-        ):
+        if (limit is None or len(gc) <= limit) and (fast_limit is None or len(fast) <= fast_limit):
             floor = tier["bracket"]
             break
     if gc:
