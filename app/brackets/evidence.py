@@ -24,6 +24,7 @@ def collect_candidates(rows: list) -> tuple[list[str], list[str]]:
             denial.add(row.card.name)
     return sorted(turns), sorted(denial)
 
+
 # Exact names provide stronger evidence than broad Oracle-text matches.
 # A flat extra-turn spell is distinct from a conditional effect or ultimate.
 _FLAT_TURNS = frozenset(
