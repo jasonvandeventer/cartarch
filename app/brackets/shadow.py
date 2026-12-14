@@ -20,7 +20,7 @@ def _digest(value: object) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
-def shadow_evaluate(
+def prepare_evaluation(
     session: Session,
     deck_id: int,
     user_id: int,
@@ -28,7 +28,7 @@ def shadow_evaluate(
     combo_intent: bool | None = None,
     extra_turn_intent: bool | None = None,
 ) -> dict | None:
-    """Persist changed inputs only, within the caller's transaction.
+    """Prepare current local evidence without writing.
 
     This stage verifies composition and fresh combo candidates only. Land denial
     and extra-turn evidence are not yet fully resolved, so completeness is false.
@@ -75,7 +75,9 @@ def shadow_evaluate(
         extra_turn_intent=extra_turn_intent,
         detected_two_card_combos=candidates,
         extra_turn_cards=turns,
-        mass_land_denial=denial if intent.get("land_denial") is True else (),
+        mass_land_denial=(denial or ["Owner confirmed mass land denial"])
+        if intent.get("land_denial") is True
+        else (),
         evidence_complete=False,
     )
     fingerprint = _digest(
@@ -92,8 +94,35 @@ def shadow_evaluate(
             "land_denial_intent": intent.get("land_denial"),
         }
     )
-    latest = latest_evaluation(session, deck.id, user_id)
+    return {
+        "result": result,
+        "fingerprint": fingerprint,
+        "composition": composition,
+        "intent": intent,
+        "turn_candidates": turns,
+        "denial_candidates": denial,
+        "combo_candidates": sorted(set(candidates)),
+        "combo_fresh": isinstance(payload, dict) and isinstance(payload.get("included"), list),
+    }
+
+
+def shadow_evaluate(
+    session: Session,
+    deck_id: int,
+    user_id: int,
+    *,
+    combo_intent: bool | None = None,
+    extra_turn_intent: bool | None = None,
+) -> dict | None:
+    """Persist changed inputs only, within the caller\'s transaction."""
+    prepared = prepare_evaluation(
+        session, deck_id, user_id, combo_intent=combo_intent, extra_turn_intent=extra_turn_intent
+    )
+    if prepared is None:
+        return None
+    latest = latest_evaluation(session, deck_id, user_id)
+    fingerprint = prepared["fingerprint"]
     if latest is not None and latest["input_fingerprint"] == fingerprint:
         return latest
-    append_evaluation(session, deck.id, user_id, fingerprint, result)
-    return latest_evaluation(session, deck.id, user_id)
+    append_evaluation(session, deck_id, user_id, fingerprint, prepared["result"])
+    return latest_evaluation(session, deck_id, user_id)

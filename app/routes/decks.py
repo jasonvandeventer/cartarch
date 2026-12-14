@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import time
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
@@ -28,6 +29,10 @@ from app.bracket_v2_service import (
     load_persisted_estimate,
     persist_estimate,
 )
+from app.brackets.evaluator import load_ruleset
+from app.brackets.intent import save_intent
+from app.brackets.repository import latest_evaluation
+from app.brackets.shadow import prepare_evaluation, shadow_evaluate
 from app.combo_refresh_service import deck_combo_status, load_deck_combos
 from app.db import DATA_DIR
 from app.deck_service import (
@@ -2331,6 +2336,16 @@ def decks_intent(
     return RedirectResponse(url=dest, status_code=303)
 
 
+def _commander_preview_enabled() -> bool:
+    return os.getenv("COMMANDER_V5_SHADOW", "false").lower() == "true"
+
+
+def _parse_commander_intent(value: str) -> bool | None:
+    if value not in ("", "yes", "no"):
+        raise HTTPException(status_code=400, detail="Invalid intent answer")
+    return {"": None, "yes": True, "no": False}[value]
+
+
 @router.get("/decks/{deck_id}/bracket")
 def deck_bracket_page(
     request: Request,
@@ -2347,6 +2362,12 @@ def deck_bracket_page(
     if not deck:
         raise HTTPException(status_code=404, detail="Deck not found")
     estimate = load_persisted_estimate(session, deck.id)
+    preview = None
+    if _commander_preview_enabled():
+        preview = prepare_evaluation(session, deck.id, current_user.id)
+        if preview is not None:
+            preview["saved"] = latest_evaluation(session, deck.id, current_user.id)
+            preview["tiers"] = load_ruleset()["brackets"]
     return render(
         request,
         "deck_bracket.html",
@@ -2354,10 +2375,44 @@ def deck_bracket_page(
             "title": f"Bracket · {deck.name}",
             "deck": deck,
             "bracket_v2": estimate,
+            "commander_preview": preview,
             "refresh_error": bool(refresh_error),
             "current_user": current_user,
         },
     )
+
+
+@router.post("/decks/{deck_id}/bracket/preview")
+def commander_bracket_preview(
+    deck_id: int,
+    composition: str = Form(...),
+    combo: str = Form(""),
+    extra_turns: str = Form(""),
+    land_denial: str = Form(""),
+    session: Session = Depends(get_db_session),
+    current_user: User = Depends(get_current_user),
+    _: None = CsrfRequired,
+):
+    if not _commander_preview_enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+    deck = get_deck(session, deck_id=deck_id, user_id=current_user.id)
+    if deck is None or not deck.contents_tracked or deck.storage_location_id is None:
+        raise HTTPException(status_code=404, detail="Deck not found")
+    prepared = prepare_evaluation(session, deck.id, current_user.id)
+    if prepared is None or prepared["composition"] != composition:
+        raise HTTPException(status_code=409, detail="Deck changed; review the current composition")
+    save_intent(
+        session,
+        deck.id,
+        current_user.id,
+        composition,
+        combo=_parse_commander_intent(combo),
+        extra_turns=_parse_commander_intent(extra_turns),
+        land_denial=_parse_commander_intent(land_denial),
+    )
+    shadow_evaluate(session, deck.id, current_user.id)
+    session.commit()
+    return RedirectResponse(url=f"/decks/{deck_id}/bracket", status_code=303)
 
 
 @router.post("/decks/{deck_id}/declare-bracket")

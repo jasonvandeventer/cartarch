@@ -5578,6 +5578,13 @@ def delete_deck(
     # #47 just makes the load-then-delete path the common one.)
     session.expire(deck, ["goals"])
 
+    if hard:
+        for table in ("commander_evaluations", "commander_intents", "commander_legacy_archive"):
+            session.execute(text(f"DELETE FROM {table} WHERE deck_id = :d"), {"d": deck.id})
+    else:
+        from app.brackets.archive import archive_legacy
+
+        archive_legacy(session, deck.id)
     session.execute(text("DELETE FROM deck_bracket_findings WHERE deck_id = :d"), {"d": deck.id})
     session.execute(text("DELETE FROM deck_bracket_estimates WHERE deck_id = :d"), {"d": deck.id})
     # #103 Phase A — the deck's persisted combo row (CASCADE is PG-only

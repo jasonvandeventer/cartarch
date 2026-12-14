@@ -43,3 +43,5 @@ Shadow adapter implemented but not activated. It uses resolved deck membership a
 Shadow integration CI passed (49358712201). Added composition-scoped owner intent storage and conservative Oracle evidence candidates. Still inactive; full evidence coverage, owner controls, history archival, and daemon integration remain pending.
 
 Intent/evidence CI passed (49363868998). Legacy replacement now archives snapshots; opt-in COMMANDER_V5_SHADOW worker traverses bounded pages and retries failures on the next traversal. Spellbook cache separates commander roles. CI pending; account deletion cleanup, UI activation and evidence completeness remain open.
+
+Archive/worker CI passed (49369491914). Added opt-in read-only preview and composition-checked owner intent POST; hard deletion removes v5 data and soft retirement archives legacy evidence. Existing displays remain legacy outside preview. CI pending for this batch.

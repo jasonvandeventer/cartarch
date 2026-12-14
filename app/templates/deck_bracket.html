@@ -27,6 +27,59 @@
     </section>
   {% endif %}
 
+  {% if commander_preview %}
+    {% set p = commander_preview %}
+    <section class="panel bracket-v2-panel">
+      <h3 class="panel-title">December 2026 bracket preview</h3>
+      <p class="muted">Experimental assessment, not the active bracket. Brackets describe matchmaking expectations, not format legality.</p>
+      {% if p.result.floor is not none %}
+        <p><strong>Provisional minimum: Bracket {{ p.result.floor }} · {{ p.tiers[p.result.floor - 1].name }}</strong></p>
+        {% if deck.declared_bracket and deck.declared_bracket < p.result.floor %}
+          <p>Your existing declaration conflicts with this preview. It has not been changed.</p>
+        {% endif %}
+        <p>Game Changers: {{ p.result.game_changers|length }} · Permanent fast mana: {{ p.result.permanent_fast_mana|length }}</p>
+        <ul>
+          {% for f in p.result.findings %}
+            <li>{{ f.code|replace("_", " ")|capitalize }}{% if f.cards %}: {{ f.cards|join(", ") }}{% endif %}{% if f.floor %} · Bracket {{ f.floor }}+{% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% if not p.combo_fresh %}
+          <p class="muted">Combo evidence is unavailable or stale.</p>
+        {% endif %}
+        {% if p.denial_candidates %}
+          <p>Land denial candidates: {{ p.denial_candidates|join(", ") }}</p>
+        {% endif %}
+        {% if p.turn_candidates %}
+          <p>Extra-turn candidates: {{ p.turn_candidates|join(", ") }}</p>
+        {% endif %}
+        {% if p.combo_candidates %}
+          <p>Two-card candidates: {{ p.combo_candidates|join("; ") }}</p>
+        {% endif %}
+        <form action="/decks/{{ deck.id }}/bracket/preview" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="composition" value="{{ p.composition }}">
+          {% for key, question in [("combo", "Do you intend to use a two-card combo?"), ("extra_turns", "Do you intend to take multiple extra turns?"), ("land_denial", "Does this deck employ mass land denial?")] %}
+            <label>
+              {{ question }}
+              <select name="{{ key }}">
+                <option value="" {% if p.intent.get(key) is none %}selected{% endif %}>Unknown / not reviewed</option>
+                <option value="yes" {% if p.intent.get(key) is sameas true %}selected{% endif %}>Yes</option>
+                <option value="no" {% if p.intent.get(key) is sameas false %}selected{% endif %}>No</option>
+              </select>
+            </label>
+          {% endfor %}
+          <button type="submit">Save intent and evaluate</button>
+        </form>
+        {% if p.saved %}
+          <p class="muted">Last saved preview: {{ p.saved.generated_at }}{% if p.saved.input_fingerprint != p.fingerprint %} · outdated{% endif %}</p>
+        {% endif %}
+      {% else %}
+        <p>Deck contents are not tracked; no bracket floor is available.</p>
+      {% endif %}
+      <p class="muted">Ruleset {{ p.result.ruleset_id }}. Evidence coverage remains incomplete during the preview.</p>
+    </section>
+  {% endif %}
+
   {% set floor = bracket_v2.floor_bracket if bracket_v2 else none %}
   {% set violation = deck.declared_bracket and floor and deck.declared_bracket < floor %}
 
