@@ -526,14 +526,20 @@ def add_auto_tags(row, suggested) -> bool:
 
 
 def get_card_legality(card, format_name: str) -> str | None:
-    """Return legality string for the given format, or None if unknown."""
+    """Return cached format legality, with the dated Commander unban overlay."""
+    from app.brackets.legality import commander_legality_override
+
+    if format_name:
+        override = commander_legality_override(card.name, format_name)
+        if override is not None:
+            return override
     if not card.legalities or not format_name:
         return None
     try:
         data = json.loads(card.legalities)
     except (json.JSONDecodeError, TypeError):
         return None
-    return data.get(format_name.lower())
+    return data.get(format_name.strip().lower()) if isinstance(data, dict) else None
 
 
 # Cards that opt out of the singleton rule in their own oracle text ("A deck can

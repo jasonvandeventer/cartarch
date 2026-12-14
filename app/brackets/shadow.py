@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.brackets.evaluator import ENGINE_VERSION, evaluate, load_ruleset
-from app.brackets.evidence import collect_candidates
+from app.brackets.evidence import collect_candidates, strong_evidence
 from app.brackets.intent import load_intent
 from app.brackets.repository import append_evaluation, latest_evaluation
 from app.combo_refresh_service import deck_combo_status
@@ -68,6 +68,14 @@ def prepare_evaluation(
     if extra_turn_intent is None:
         extra_turn_intent = intent.get("extra_turns")
     turns, denial = collect_candidates(rows)
+    flat_turns, confirmed_denial = strong_evidence(rows)
+    turns = sorted(set(turns + flat_turns))
+    denial = sorted(set(denial + confirmed_denial))
+    if len(flat_turns) > 1 or any(name.casefold() == "time stretch" for name in flat_turns):
+        extra_turn_intent = True
+    confirmed = confirmed_denial
+    if intent.get("land_denial") is True:
+        confirmed = denial or ["Owner confirmed mass land denial"]
     result = evaluate(
         names,
         contents_tracked=tracked,
@@ -75,9 +83,7 @@ def prepare_evaluation(
         extra_turn_intent=extra_turn_intent,
         detected_two_card_combos=candidates,
         extra_turn_cards=turns,
-        mass_land_denial=(denial or ["Owner confirmed mass land denial"])
-        if intent.get("land_denial") is True
-        else (),
+        mass_land_denial=confirmed,
         evidence_complete=False,
     )
     fingerprint = _digest(
@@ -91,6 +97,8 @@ def prepare_evaluation(
             "extra_turn_intent": extra_turn_intent,
             "turn_candidates": turns,
             "denial_candidates": denial,
+            "confirmed_denial": confirmed,
+            "flat_turns": flat_turns,
             "land_denial_intent": intent.get("land_denial"),
         }
     )
@@ -101,6 +109,8 @@ def prepare_evaluation(
         "intent": intent,
         "turn_candidates": turns,
         "denial_candidates": denial,
+        "flat_turns": flat_turns,
+        "confirmed_denial": confirmed,
         "combo_candidates": sorted(set(candidates)),
         "combo_fresh": isinstance(payload, dict) and isinstance(payload.get("included"), list),
     }

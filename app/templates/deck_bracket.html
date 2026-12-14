@@ -46,6 +46,9 @@
         {% if not p.combo_fresh %}
           <p class="muted">Combo evidence is unavailable or stale.</p>
         {% endif %}
+        {% if p.flat_turns %}
+          <p>Flat extra-turn effects: {{ p.flat_turns|join(", ") }}. Multiple effects raise the expected minimum.</p>
+        {% endif %}
         {% if p.denial_candidates %}
           <p>Land denial candidates: {{ p.denial_candidates|join(", ") }}</p>
         {% endif %}

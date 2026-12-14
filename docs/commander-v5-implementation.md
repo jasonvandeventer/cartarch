@@ -45,3 +45,5 @@ Shadow integration CI passed (49358712201). Added composition-scoped owner inten
 Intent/evidence CI passed (49363868998). Legacy replacement now archives snapshots; opt-in COMMANDER_V5_SHADOW worker traverses bounded pages and retries failures on the next traversal. Spellbook cache separates commander roles. CI pending; account deletion cleanup, UI activation and evidence completeness remain open.
 
 Archive/worker CI passed (49369491914). Added opt-in read-only preview and composition-checked owner intent POST; hard deletion removes v5 data and soft retirement archives legacy evidence. Existing displays remain legacy outside preview. CI pending for this batch.
+
+Preview CI passed (49373632502). Official article cross-checked: all 59 Game Changers and bracket thresholds match. Added dated Commander-only unban overlay and conservative named evidence for flat extra turns and mass land denial. Engine 2.1.0 invalidates old snapshots. Full detection remains provisional; overlay must be superseded by future official changes. CI pending.

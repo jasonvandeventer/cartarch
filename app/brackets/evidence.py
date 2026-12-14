@@ -23,3 +23,39 @@ def collect_candidates(rows: list) -> tuple[list[str], list[str]]:
         if _DENIAL.search(oracle):
             denial.add(row.card.name)
     return sorted(turns), sorted(denial)
+
+# Exact names provide stronger evidence than broad Oracle-text matches.
+# A flat extra-turn spell is distinct from a conditional effect or ultimate.
+_FLAT_TURNS = frozenset(
+    {
+        "time warp",
+        "temporal manipulation",
+        "capture of jingzhou",
+        "walk the aeons",
+        "temporal mastery",
+        "part the waterveil",
+        "time stretch",
+        "nexus of fate",
+        "alrund's epiphany",
+        "temporal trespass",
+    }
+)
+_CONFIRMED_DENIAL = frozenset(
+    {
+        "armageddon",
+        "ravages of war",
+        "ruination",
+        "catastrophe",
+        "jokulhaups",
+        "obliterate",
+        "decree of annihilation",
+    }
+)
+
+
+def strong_evidence(rows: list) -> tuple[list[str], list[str]]:
+    names = {row.card.name for row in rows if row.card}
+    return (
+        sorted(name for name in names if name.casefold() in _FLAT_TURNS),
+        sorted(name for name in names if name.casefold() in _CONFIRMED_DENIAL),
+    )
