@@ -47,3 +47,5 @@ Intent/evidence CI passed (49363868998). Legacy replacement now archives snapsho
 Archive/worker CI passed (49369491914). Added opt-in read-only preview and composition-checked owner intent POST; hard deletion removes v5 data and soft retirement archives legacy evidence. Existing displays remain legacy outside preview. CI pending for this batch.
 
 Preview CI passed (49373632502). Official article cross-checked: all 59 Game Changers and bracket thresholds match. Added dated Commander-only unban overlay and conservative named evidence for flat extra turns and mass land denial. Engine 2.1.0 invalidates old snapshots. Full detection remains provisional; overlay must be superseded by future official changes. CI pending.
+
+Owner mandated actual Ruff execution before Python/configuration commits. See AGENTS.md and staged-tree .githooks/pre-commit. Both pinned lint and format checks must pass; API writes cannot bypass the policy. Gate bootstrap changes only: shell syntax and mock control-flow tests passed, real Ruff unavailable in the agent runtime. No Python changes in this commit.
