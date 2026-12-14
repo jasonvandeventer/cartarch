@@ -254,6 +254,11 @@ async def lifespan(app: FastAPI):
         thread.start()
         _daemon_threads.append(thread)
 
+    if os.getenv("COMMANDER_V5_SHADOW", "false").lower() == "true":
+        thread = threading.Thread(target=_commander_shadow_loop, daemon=True, name="commander-shadow")
+        thread.start()
+        _daemon_threads.append(thread)
+
     yield
 
     # --- shutdown ---
@@ -756,6 +761,21 @@ def _run_combo_refresh_batch() -> int:
         return 0
     finally:
         session.close()
+
+
+def _commander_shadow_loop() -> None:
+    from app.brackets.refresh import refresh_batch
+
+    cursor = 0
+    if shutdown_event.wait(90):
+        return
+    while not shutdown_event.is_set():
+        try:
+            with SessionLocal() as session:
+                cursor, _ = refresh_batch(session, after_id=cursor)
+        except Exception as exc:
+            print(f"[commander-shadow] batch failed: {exc}", flush=True)
+        shutdown_event.wait(15 if cursor else 900)
 
 
 def _combo_refresh_loop() -> None:

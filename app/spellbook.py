@@ -22,7 +22,7 @@ def fetch_deck_combos(main_names: list[str], commander_names: list[str]) -> dict
     (the combo-refresh daemon) can distinguish "Spellbook was unreachable" from
     "this deck genuinely has no combos" and retry next pass instead of
     persisting a wrong empty result."""
-    cache_key = (_COMBO_CACHE_VERSION, frozenset(main_names + commander_names))
+    cache_key = (_COMBO_CACHE_VERSION, frozenset(main_names), frozenset(commander_names))
     cached = _CACHE.get(cache_key)
     if cached and time.time() - cached["ts"] < _CACHE_TTL:
         return cached["data"]

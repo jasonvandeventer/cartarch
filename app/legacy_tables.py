@@ -247,3 +247,13 @@ commander_intents = Table(
     Column("extra_turns", Boolean),
     Column("land_denial", Boolean),
 )
+
+commander_legacy_archive = Table(
+    "commander_legacy_archive",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("deck_id", Integer, ForeignKey("decks.id", ondelete="CASCADE"), nullable=False),
+    Column("fingerprint", String(64), nullable=False),
+    Column("payload", Text, nullable=False),
+    UniqueConstraint("deck_id", "fingerprint", name="uq_commander_legacy_archive_snapshot"),
+)

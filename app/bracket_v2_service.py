@@ -1058,7 +1058,10 @@ def estimate_bracket_v2(
 
 
 def persist_estimate(session: Session, deck_id: int, estimate: BracketEstimate) -> int:
-    """Replace any existing estimate for this deck and write the findings."""
+    """Archive and replace the current legacy estimate and its findings."""
+    from app.brackets.archive import archive_legacy
+
+    archive_legacy(session, deck_id)
     session.execute(
         text(
             "DELETE FROM deck_bracket_findings WHERE deck_id = :d "

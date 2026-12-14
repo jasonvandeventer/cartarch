@@ -41,3 +41,5 @@ Standalone evaluator CI passed in run 49347539324. Snapshot storage is inactive;
 Shadow adapter implemented but not activated. It uses resolved deck membership and fresh local combo candidates; completeness stays false pending land-denial and extra-turn evidence integration. CI pending for this batch.
 
 Shadow integration CI passed (49358712201). Added composition-scoped owner intent storage and conservative Oracle evidence candidates. Still inactive; full evidence coverage, owner controls, history archival, and daemon integration remain pending.
+
+Intent/evidence CI passed (49363868998). Legacy replacement now archives snapshots; opt-in COMMANDER_V5_SHADOW worker traverses bounded pages and retries failures on the next traversal. Spellbook cache separates commander roles. CI pending; account deletion cleanup, UI activation and evidence completeness remain open.
