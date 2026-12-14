@@ -7,6 +7,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.brackets.evaluator import ENGINE_VERSION, evaluate, load_ruleset
+from app.brackets.evidence import collect_candidates
+from app.brackets.intent import load_intent
 from app.brackets.repository import append_evaluation, latest_evaluation
 from app.combo_refresh_service import deck_combo_status
 from app.deck_service import resolved_deck_rows
@@ -59,12 +61,21 @@ def shadow_evaluate(
             if not all(piece.casefold() in known for piece in pieces):
                 continue
             candidates.append(" + ".join(sorted(pieces)))
+    composition = _digest(played)
+    intent = load_intent(session, deck.id, user_id, composition)
+    if combo_intent is None:
+        combo_intent = intent.get("combo")
+    if extra_turn_intent is None:
+        extra_turn_intent = intent.get("extra_turns")
+    turns, denial = collect_candidates(rows)
     result = evaluate(
         names,
         contents_tracked=tracked,
         combo_intent=combo_intent,
         extra_turn_intent=extra_turn_intent,
         detected_two_card_combos=candidates,
+        extra_turn_cards=turns,
+        mass_land_denial=denial if intent.get("land_denial") is True else (),
         evidence_complete=False,
     )
     fingerprint = _digest(
@@ -76,6 +87,9 @@ def shadow_evaluate(
             "combo_payload": payload,
             "combo_intent": combo_intent,
             "extra_turn_intent": extra_turn_intent,
+            "turn_candidates": turns,
+            "denial_candidates": denial,
+            "land_denial_intent": intent.get("land_denial"),
         }
     )
     latest = latest_evaluation(session, deck.id, user_id)

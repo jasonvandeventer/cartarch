@@ -236,3 +236,14 @@ commander_evaluations = Table(
     Column("generated_at", UTCDateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")),
     Index("ix_commander_evaluations_deck", "deck_id", "id"),
 )
+
+
+commander_intents = Table(
+    "commander_intents",
+    metadata,
+    Column("deck_id", Integer, ForeignKey("decks.id", ondelete="CASCADE"), primary_key=True),
+    Column("composition", String(64), nullable=False),
+    Column("combo", Boolean),
+    Column("extra_turns", Boolean),
+    Column("land_denial", Boolean),
+)
