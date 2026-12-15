@@ -1,0 +1,16 @@
+{
+  "version": "5.0.0",
+  "date": "OWNER_APPROVED_RELEASE_DATE",
+  "added": [
+    "Commander assessments use the reviewed December 14 rules and categorized Game Changers, with supported minimums, explicit owner intent and separate legality information."
+  ],
+  "refined": [
+    "Interaction candidates preserve setup conditions and distinguish finite, infinite and multi-card engines. Missing, stale or incomplete evidence stays visible.",
+    "Numeric declarations and existing public/API contracts remain unchanged. V5 presentation is disabled for the initial compatibility rollout."
+  ],
+  "resolved": [
+    "Commander identity and combo-cache freshness use canonical deck composition. Bounded retrieval and retry preserve useful evidence when upstream requests fail.",
+    "Account cleanup safely handles active and retired decks with production transaction settings."
+  ],
+  "archivist_note": "This draft describes the proposed compatibility release. V5 presentation requires a separate activation decision after deployment verification."
+}

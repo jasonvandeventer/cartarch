@@ -1113,3 +1113,146 @@ migration/application images, prevention of premature major-version promotion, v
 backup/restore and post-backup-write handling, and an accepted account-deletion policy
 or separately rehearsed corrected rollback release. All remain proposals; no global
 activation, production operation, merge, image publication or release tag occurred.
+
+## DEV-013 — Final release acceptance and operational safeguards (2026-12-15)
+
+Starting commit `b3aa7267afb5a5014764bb878abec7cc4982f93a`. Independently confirmed
+CI #1245/run `49639085376`: all three jobs succeeded. The complete owner-supplied
+DEV-013 specification governs this batch. No publication, tag, merge, deployment,
+production access or global activation was authorized or performed.
+
+### Release proposal and safeguards
+
+The [release proposal/runbook](release/v5.0.0/README.md) includes the final compatibility
+matrix, blocker/limitation dispositions, draft v5.0.0/v4.20.15 Chronicle records,
+application/migrator/scheduled image pinning, proposed GitOps patch, go/no-go checklist,
+staged rollout, rollback/disaster recovery and post-deployment verification.
+
+- Offline tooling reads exact non-secret GitOps blobs at
+  `cd9afab0e271a7ae2962ada891105816ec66073c`, independently assigns immutable image
+  references, renders with actual Kustomize 5.8.1, and validates image roles, PreSync,
+  disabled flags and suspended scheduled writes. It never deploys or accesses secrets.
+- Initial and rollback render fixtures passed. Changing application image retains the
+  compatible v5 migrator and scheduled image. The proposal patch applies to the reviewed
+  source; source checkout and deployment-tracked branches remained untouched. Render-only
+  secret stub and synthetic digest fixtures stay outside Git. Committed templates use
+  deliberately invalid required-value placeholders until reviewed final artifacts exist.
+- Proposed updater uses an explicit major constraint and non-deployed candidate branch.
+  Automatic patch/minor discovery remains; unattended deployment is **not** claimed safe
+  without a digest/schema compatibility promotion gate. Owner must accept reviewed
+  promotion or separately authorize that gate. Major promotion remains explicit.
+- Publication policy stays at approved major **4**, rejecting a v5 tag or non-tag manual
+  dispatch before registry credentials/push. Publishing references a protected-environment
+  declaration; configuring/verifying actual required reviewers and bypass restrictions
+  remains an explicit owner prerequisite, not an assumed live safeguard.
+- PyYAML 6.0.5 is explicitly declared for the manifest tool; it was already present as a
+  transitive dependency of uvicorn[standard] in the initial local image. No evaluator,
+  application route/template, public/API contract or production configuration changed.
+
+### Corrected actual-v4 acceptance
+
+Exact baseline `9eaf19f2784aac4a999abbd4d937d8236d7febdf`, plus only the two DEV-012
+account-cleanup fixes. Isolated local backport commit:
+`897933151d0bb227ed799f4164646b4f575d7fa6`, branch `rehearsal/dev013-v4.20.15`, push
+disabled. The complete old tree passed actual pinned Ruff and the same mandatory
+staged-tree Git hook before this local commit. No v5 source or unrelated code backported.
+
+Provisional v4.20.15 image:
+`sha256:3ce2ea8200fc3e099801636dc858d248396cf957552345e30f30671122fb1442`.
+Final local v5 proposal image:
+`sha256:52a721544b03628210ae5df1fdfd5f880824b5ed1683ca53a0bda0b6eb7807e3`.
+Exact base/patch/file identities and other baseline images are in the proposal. APP_VERSION
+values are provisional; runtime Chronicle still reports 4.20.14 until reviewed drafts are
+promoted. These are rehearsal artifacts, not publishable final release-record artifacts.
+That distinction and the required final rebuild/verification are explicit release gates.
+
+New isolated PostgreSQL instances on loopback 55450–55452, an internal run-labelled
+network, separate credentials/volumes and app port 18083 were verified before operations.
+Actual v4-chain baseline, backup/restore, v5 upgrade and repeated migration preserved
+logical data. Old migrator still fails safely at the unknown revision; independently
+retained compatible migrator succeeds. Fresh schema and final schema retain the same
+nine-table drift baseline, without constraint changes.
+
+Ten real-container HTTP mode checks passed across corrected v4, v5 legacy/active,
+return and fresh installation. Eight dedicated account cases passed: active/retired ×
+success/injected failure with retry × original/expanded schema. Expanded cases populated
+all three v5 tables. Cascades, transaction rollback, game-history guards and unrelated
+records are preserved. Legitimate rollback imports/edits survived return; stale caches
+and changed-composition answers invalidated/recovered while unchanged answers survived.
+
+The old full PostgreSQL suite initially encountered leftover v5-only test fixture tables
+in `cartarch_test`. The failed run was stopped (exit 130); first failure reproduced;
+only those test fixtures were reset on the guarded regression endpoint, then the full
+old suite passed. No expanded rehearsal tables were dropped. Two account-harness attempts
+failed on a case-sensitive lookup after supported username normalization; corrected lookup
+and explicit inventory fixtures passed the final matrix. Neither issue is counted as a pass.
+
+### Final acceptance record
+
+Fresh official-source comparison confirmed all 59 categorized Game Changers exactly.
+Retained audited 1,360-feature snapshot hash and all 19 reviewed outcomes/21 added Oracle
+records matched. Dated ban/legality separation and all earlier bounded-coverage limitations
+remain. No new interaction classification or exhaustive-solver claim was introduced.
+
+The six previously authorized development decks passed a new database-enforced read-only
+comparison: composition fingerprints, declarations and applicable owner answers unchanged;
+no new external deck submission or production data. All remain partial assessments.
+Private reports/logs/backups remain under `/tmp/cartarch-dev013/`, outside Git.
+
+### Validation checkpoint
+
+Proposed code/config/test diff SHA-256 (`git diff --cached --binary -- .github
+requirements.txt scripts tests`, relative to starting HEAD):
+`4fcb422acb3153ee4195b950af1dd1031bd84ad7cb5f40776edac719d845c120`.
+Documentation/normalized patch context is outside this identity. Final-image runtime overlay
+manifest hash: `1f9775373d39a96e99dba09f3df30110ebae2b7c3a60dce5bd751343a7283bb3`.
+
+- Ruff **0.15.15**: complete v5 tree lint/format exit 0, 384 files; complete corrected v4
+  tree lint/format exit 0, 347 files. No bypass or inferred pass.
+- Targeted v5 publication/proposal/existing deployment-gate tests: **51 passed**, exit 0.
+  Proposal/comparison endpoint/synthetic group: **69 passed**, exit 0. Final targeted
+  PostgreSQL policy/proposal/account-cleanup/endpoint tests: **58 passed**, exit 0, 2.60s.
+- Full corrected-v4 SQLite: **2,146 passed, 4 skipped**, exit 0, 85.42s.
+- Full corrected-v4 PostgreSQL: **2,149 passed, 1 skipped**, exit 0, 585.60s.
+- Full v5 SQLite: **2,441 passed, 5 skipped**, exit 0, 75.63s.
+- Full v5 PostgreSQL: **2,445 passed, 1 skipped**, exit 0, 698.16s.
+- Chromium/Firefox: exit 0; **120 Commander checks**, 52 general assertions, ten fixture
+  tests and existing art/token/game/ratings regressions.
+- Thirty-six new pytest cases cover release policy, immutable roles, activation, major
+  selection, old migrator rejection, candidate branch isolation and extra-image tampering.
+- Actual binary matrix, six-deck read-only check, official category comparison, retained
+  evidence integrity, Kustomize renders and exact-source patch applicability: exit 0.
+- Compatible upgrade 0.908s, baseline migration 1.484s, backup/restore 0.107s/0.645s,
+  clean installation 1.289s; final image build 27.764s; corrected-v4 provisional build
+  19.290s. These small synthetic timings include process overhead, not production capacity.
+- Mandatory direct staged-tree hook passed (Ruff lint/format and deptry), exit 0; ordinary
+  final commit uses the same enabled hook. Full diff review covers scope, immutable role
+  separation, privacy, workflow dependency order, placeholders and non-production boundaries.
+
+```sh
+.venv/bin/ruff --version
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/test_release_policy.py tests/test_release_proposal.py tests/test_verify_deploy_version_gate.py -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/test_release_proposal.py tests/test_comparison_endpoint.py tests/test_commander_v5_comparisons.py -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/test_release_policy.py tests/test_release_proposal.py tests/test_account_delete_production_session.py tests/test_comparison_endpoint.py -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite npm run test:browser
+.venv/bin/python /tmp/cartarch-dev013/run_six_decks.py
+.venv/bin/python scripts/prepare_commander_release.py --gitops /home/jason/lab/vanfreckle-platform --lock /tmp/cartarch-dev013/render-only-lock.json --output /tmp/cartarch-dev013/render-initial
+.venv/bin/python scripts/prepare_commander_release.py --gitops /home/jason/lab/vanfreckle-platform --lock /tmp/cartarch-dev013/render-only-rollback.json --output /tmp/cartarch-dev013/render-rollback
+PATH="$PWD/.venv/bin:$PATH" .githooks/pre-commit
+```
+
+Corrected-v4 full suites ran from the isolated checkout using the same endpoint-guarding
+wrapper and absolute venv Python/pytest paths. Normal PostgreSQL tests remained exclusively
+on `cartarch_test` at 127.0.0.1:55432; no existing 5432 service was contacted. Existing local
+and explicitly authorized CI endpoint tests remain unchanged.
+
+Cleanup verified no DEV-013-labelled containers, volumes or internal network remain.
+Local images, isolated backport checkout and private evidence are retained outside Git.
+Ordinary development/regression infrastructure and GitOps source were not removed or changed.
+Release recommendation: **ready for explicit owner review of the concrete proposal**, with
+operational approval/setup decisions enumerated in its blocker table. Not production approval,
+not a claim that live safeguards exist, and not authorization for global activation.

@@ -22,6 +22,9 @@ jobs:
       - name: Check out repo
         uses: actions/checkout@v5
 
+      - name: Require an explicitly approved release major
+        run: python3 scripts/check_release_policy.py
+
       - name: Assert chronicle.json and README carry the tag version
         run: |
           python3 - <<'EOF'
@@ -43,6 +46,8 @@ jobs:
 
   build-and-push:
     runs-on: ubuntu-latest
+    # Configure required reviewers before any separately authorized publication.
+    environment: production-publication
     needs:
       - verify
       - release-record-guard
