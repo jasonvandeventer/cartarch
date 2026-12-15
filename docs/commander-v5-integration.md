@@ -30,7 +30,8 @@ For presentation rollback, set `COMMANDER_V5_ACTIVE=false` and restart. Set
 `COMMANDER_V5_SHADOW=true` to retain the preview/worker, or false to disable both.
 No rollback operation deletes snapshots, intent, declarations, legacy estimates or
 archives. Numeric declarations are never converted between rule versions. This is
-presentation rollback, not the still-outstanding v4 binary/schema rehearsal.
+presentation rollback. The [DEV-012 actual-binary rehearsal](commander-v5-rollback-rehearsal.md)
+records the separate v4 migration-job and account-deletion restrictions.
 
 ## Audited consumers
 
@@ -123,6 +124,7 @@ production synchronization is performed by this batch.
 
 Validation results, six-deck private acceptance, timing measurements and limitations
 are recorded in the implementation ledger. Private exports/reports remain outside Git.
-Nine-table pre-existing schema drift remains unrelated and untouched. DEV-012 must
-still rehearse installation/upgrade and the actual v4 binary on the expanded schema.
+Nine-table pre-existing schema drift remains unrelated and untouched. DEV-012 rehearsed
+installation/upgrade and the actual v4 binary on the expanded schema; its documented
+migration-job and account-deletion restrictions preclude unrestricted binary rollback.
 Independent CI and owner release approval remain prerequisites for production activation.

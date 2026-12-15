@@ -5553,7 +5553,13 @@ def delete_deck(
     otherwise be refused by the database (which is the constraint working, but a
     500 rather than a clean message).
     """
-    deck = get_deck(session, deck_id=deck_id, user_id=user_id)
+    # Account cleanup must include retired decks; normal deck operations continue
+    # to exclude them. Keep ownership scoping on both paths.
+    deck = (
+        session.query(Deck).filter(Deck.id == deck_id, Deck.user_id == user_id).first()
+        if hard
+        else get_deck(session, deck_id=deck_id, user_id=user_id)
+    )
     if not deck:
         return False
 

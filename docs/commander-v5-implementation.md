@@ -999,3 +999,117 @@ can lack setup metadata, and large shared-variant portfolios need separate perfo
 work. The nine-table baseline drift remains recorded separately and untouched. Global
 activation, actual production comparisons, publishing, deployment and PR merge remain
 outside this batch and require their separate authorization.
+
+## DEV-012 — Upgrade and actual v4 binary rollback rehearsal (2026-12-15)
+
+Starting commit `9150a99a13db53c02bb894711da63bf3b59da60c`; prerequisite CI #1244,
+run `49603242994`, independently confirmed successful in all three jobs. Release tag
+`v4.20.14` resolves to the required `9eaf19f2784aac4a999abbd4d937d8236d7febdf`.
+
+The [sanitized rehearsal and proposed runbook](commander-v5-rollback-rehearsal.md)
+records artifacts, exact build/driver commands, failures, operation matrix, logical
+comparisons, revisions, timings, deployment triggers and cleanup. Private command logs,
+synthetic backups/credentials and temporary artifacts remain outside Git. No private
+acceptance decklists or production records were used.
+
+### Completed work and engineering decisions
+
+- Built the exact archived v4 source and initial/corrected candidate images locally.
+  Actual application images, not flag emulation, exercised the rollback sequence.
+  Three independent PostgreSQL 18 instances used new credentials, storage, run labels,
+  an internal Docker network and loopback ports 55440–55442; the application used 18082
+  with real HTTP probes on container loopback. Targets were verified before operations.
+- Initialized with actual v4 migrations at `6b8e75cf3da3`; populated synthetic accounts,
+  tracked/untracked decks, partners, shared cards, imports, declarations, legacy evidence
+  and game history through supported application services/handlers. Restored a backup
+  into a separate instance with exact logical equality of all 101 baseline rows.
+- Upgraded to `f5c0c20261214`, preserving every baseline row and adding only the three
+  Commander tables. Verified repeat upgrades, fresh installation, evaluation/intent/
+  archive writes and latest-100 retention. Injected second-migration failure rolled
+  back the first migration and revision; subsequent retry succeeded.
+- Exercised eight actual runtime configurations across restored v4, candidate legacy/
+  active, exact-v4 rollback, corrected-candidate return legacy/active and fresh legacy/
+  active modes. Authentication, private pages, import/write, public/API compatibility,
+  cross-user isolation, declarations and legacy refresh passed.
+- Verified old-binary cache parsing, failed/successful mocked worker requests, game-linked
+  retirement, hard deletion with populated v5 children, and byte-identical unrelated v5
+  records during rollback. Return to v5 preserved legitimate writes and unchanged owner
+  answers; changed composition/old cache fingerprints became stale and recovered.
+- **Found pre-existing account-cleanup defects**, reproduced on original v4 schema:
+  production `autoflush=False` left deck deletes pending before bulk location cleanup;
+  normal lookup also omitted retired decks during hard account cleanup. Candidate now
+  flushes within the same transaction and includes owned retired decks for hard cleanup.
+  Five regression cases cover active/retired records, populated v5 tables, isolation,
+  injected failure, rollback and retry. No changes to old immutable source or constraints.
+- **Exact v4 remains restricted:** deleting an account with owned decks fails; retire-first
+  is not a workaround. Reversible deactivation and empty-account deletion passed. Do not
+  claim unrestricted binary rollback. The new candidate's account cleanup passed for
+  both active and retired deck fixtures.
+- **Old PreSync fails** on the expanded revision (exit 255); a compatible candidate
+  migrator succeeds. The runbook requires separately pinned application/migrator digests,
+  not an old `upgrade head`, downgrade or restamp. Local GitOps review also found unbounded
+  major semver selection and automated reconciliation. No live configuration was queried
+  or changed; safeguards remain proposed production prerequisites.
+- Same 16 schema-drift operations across the previously documented nine tables on
+  baseline, upgraded, fresh and final schemas; no new Commander drift or unrelated repairs.
+
+### Validation checkpoint
+
+Python implementation/test staged-diff SHA-256 (relative to starting HEAD, `git diff
+--cached --binary -- app tests`):
+`4fd0b085c1ec300386858e2e70a973112dec7da939ff493abfe34d81debb036a`.
+Corrected image application-only patch SHA-256:
+`40c6d999ea3e15bd663b1a5dd9a533076fe16df8e94ba211a91fa8e7681f22a8`.
+Documentation is outside these diff identities; the mandatory hook validates the
+complete final staged tree as well.
+
+- Actual Ruff **0.15.15**, whole-tree `check .` and `format --check .`: exit 0;
+  380 Python files formatted.
+- Targeted SQLite account/FK tests: **20 passed**, exit 0, 1.08s.
+- Targeted PostgreSQL account/FK/integration tests: **39 passed**, exit 0, 15.26s.
+- Full SQLite: **2,405 passed, 5 skipped**, exit 0, 81.57s.
+- Full PostgreSQL: **2,409 passed, 1 skipped**, exit 0, 664.00s.
+- Chromium/Firefox: exit 0, **120 Commander checks**, 52 existing general assertions,
+  ten fixture tests, plus art/token/game/ratings browser regressions. No templates or
+  JavaScript changed; this additional run preserved the presentation compatibility gate.
+- Migration/actual-binary rehearsal: completed with the explicit unsupported old-account
+  operation and failed old migrator recorded above; final corrected candidate, fresh
+  installation, data integrity and migration rollback/retry assertions passed.
+- Complete diff reviewed for ownership, atomic deletion, retired-deck handling, privacy,
+  migration compatibility and scope; `git diff --check` passed. Direct mandatory hook
+  exited 0: staged-tree pinned Ruff lint/format, pre-commit Ruff and deptry passed.
+  The ordinary commit uses the same enabled hook again; no bypass.
+
+```sh
+.venv/bin/ruff --version
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/test_account_delete_production_session.py tests/test_fk_parent_delete.py -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/test_account_delete_production_session.py tests/test_fk_parent_delete.py tests/test_commander_v5_integration.py -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite npm run test:browser
+PATH="$PWD/.venv/bin:$PATH" .githooks/pre-commit
+```
+
+Normal PostgreSQL regression commands were guarded to `cartarch_test` at
+`127.0.0.1:55432`. Existing local/explicit-CI endpoint safety tests remain unchanged.
+No existing 5432 service was contacted. Rehearsal databases used only their independently
+verified containers, with internal 5432 endpoints on the isolated run-specific network.
+
+Cleanup confirmed no run-labelled containers, volumes or network remain. Local images
+and private artifacts are retained outside Git for review, with private-directory access.
+An initial permission-hardening pass encountered container-owned files; cleanup was
+retried successfully after restricting chmod to owner-owned files. The parent directory
+is private. No development or regression infrastructure was removed.
+
+### DEV-013 readiness
+
+Ready to carry this evidence and the corrected candidate into **DEV-013 release
+acceptance**, subject to independent CI and resolution/explicit acceptance of the
+rollback restrictions. Not ready to claim unrestricted v4 rollback or authorize a
+production release. Required production-side work: immutable independently selected
+migration/application images, prevention of premature major-version promotion, verified
+backup/restore and post-backup-write handling, and an accepted account-deletion policy
+or separately rehearsed corrected rollback release. All remain proposals; no global
+activation, production operation, merge, image publication or release tag occurred.
