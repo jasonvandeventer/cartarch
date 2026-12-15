@@ -139,13 +139,15 @@ def deck_combo_status(session: Session, deck_id: int, rows: list) -> dict:
     combos None = never computed (surfaces hide rather than show nothing-yet)."""
     row = session.query(DeckCombo).filter(DeckCombo.deck_id == deck_id).first()
     if row is None:
-        return {"combos": None, "computed_at": None, "stale": True}
+        return {"combos": None, "computed_at": None, "stale": True, "state": "missing"}
     try:
         payload = json.loads(row.payload)
     except ValueError:
         payload = None
+    stale = row.fingerprint != deck_combo_fingerprint(rows)
     return {
+        "state": "stale" if stale else "malformed" if payload is None else "fresh",
         "combos": payload,
         "computed_at": row.computed_at,
-        "stale": row.fingerprint != deck_combo_fingerprint(rows),
+        "stale": stale,
     }

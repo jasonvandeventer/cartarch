@@ -2,7 +2,8 @@
 
 import json
 
-from sqlalchemy import func, select
+import pytest
+from sqlalchemy import func, select, text
 
 from app.bracket_v2_service import BracketEstimate, Finding, persist_estimate
 from app.brackets.archive import archive_legacy
@@ -38,3 +39,42 @@ def test_shadow_refresh_pages_and_reuses(db, user):
     assert db.scalar(select(func.count()).select_from(commander_evaluations)) == 3
     refresh_batch(db, limit=2)
     assert db.scalar(select(func.count()).select_from(commander_evaluations)) == 3
+
+
+@pytest.mark.parametrize("database_failure", [False, True])
+def test_failed_deck_rolls_back_then_retries_without_blocking_others(
+    db, user, monkeypatch, database_failure
+):
+    from app.brackets import refresh
+
+    decks = [Deck(user_id=user.id, name=name) for name in ("Fails once", "Succeeds")]
+    db.add_all(decks)
+    db.flush()
+    ids = [deck.id for deck in decks]
+    for deck in decks:
+        persist_estimate(db, deck.id, BracketEstimate(mechanics_bracket=3, final_bracket=3))
+    db.commit()
+    original = refresh.shadow_evaluate
+    failed = False
+
+    def fail_after_write(session, deck_id, user_id):
+        nonlocal failed
+        result = original(session, deck_id, user_id)
+        if deck_id == ids[0] and not failed:
+            failed = True
+            if database_failure:
+                session.execute(text("SELECT missing_column FROM commander_evaluations"))
+            raise RuntimeError("Injected evaluation failure after snapshot write")
+        return result
+
+    monkeypatch.setattr(refresh, "shadow_evaluate", fail_after_write)
+    cursor, visited = refresh_batch(db, limit=2)
+    assert (cursor, visited) == (ids[1], 2)
+    assert db.scalars(select(commander_evaluations.c.deck_id)).all() == [ids[1]]
+    assert db.scalars(select(commander_legacy_archive.c.deck_id)).all() == [ids[1]]
+    assert refresh_batch(db, after_id=cursor, limit=2) == (0, 0)
+    assert refresh_batch(db, limit=2) == (ids[1], 2)
+    assert set(db.scalars(select(commander_evaluations.c.deck_id))) == set(ids)
+    assert set(db.scalars(select(commander_legacy_archive.c.deck_id))) == set(ids)
+    refresh_batch(db, limit=2)
+    assert db.scalar(select(func.count()).select_from(commander_evaluations)) == 2

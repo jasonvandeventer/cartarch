@@ -29,11 +29,11 @@
 
   {% if commander_preview %}
     {% set p = commander_preview %}
-    <section class="panel bracket-v2-panel">
+    <section class="panel bracket-v2-panel" id="commander-preview">
       <h3 class="panel-title">December 2026 bracket preview</h3>
       <p class="muted">Experimental assessment, not the active bracket. Brackets describe matchmaking expectations, not format legality.</p>
       {% if p.result.floor is not none %}
-        <p><strong>Provisional minimum: Bracket {{ p.result.floor }} · {{ p.tiers[p.result.floor - 1].name }}</strong></p>
+        <p><strong>Supported restriction floor: Bracket {{ p.result.floor }} · {{ p.tiers[p.result.floor - 1].name }}</strong></p>
         {% if deck.declared_bracket and deck.declared_bracket < p.result.floor %}
           <p>Your existing declaration conflicts with this preview. It has not been changed.</p>
         {% endif %}
@@ -43,9 +43,8 @@
             <li>{{ f.code|replace("_", " ")|capitalize }}{% if f.cards %}: {{ f.cards|join(", ") }}{% endif %}{% if f.floor %} · Bracket {{ f.floor }}+{% endif %}</li>
           {% endfor %}
         </ul>
-        {% if not p.combo_fresh %}
-          <p class="muted">Combo evidence is unavailable or stale.</p>
-        {% endif %}
+        <p>Combo evidence: <strong>{{ p.combo_state }}</strong>. Fresh means the cached card names and roles match; it does not guarantee exhaustive discovery or current upstream data.</p>
+        <p>Two-card candidates require an infinite or game-winning outcome and owner review. Finite value interactions, conditional lines, and incidental interactions are not automatically intentional combos.</p>
         {% if p.flat_turns %}
           <p>Flat extra-turn effects: {{ p.flat_turns|join(", ") }}. Multiple effects raise the expected minimum.</p>
         {% endif %}
@@ -56,12 +55,22 @@
           <p>Extra-turn candidates: {{ p.turn_candidates|join(", ") }}</p>
         {% endif %}
         {% if p.combo_candidates %}
-          <p>Two-card candidates: {{ p.combo_candidates|join("; ") }}</p>
+          <p>Infinite or game-winning two-card candidates: {{ p.combo_candidates|join("; ") }}</p>
         {% endif %}
+        {% if p.contextual_combos %}
+          <p>Finite or unclassified two-card interactions (review needed): {{ p.contextual_combos|join("; ") }}</p>
+        {% endif %}
+        {% if p.result.findings|selectattr("code", "equalto", "extra_turn_answer_conflict")|list %}
+          <p>Your extra-turn answer conflicts with multiple flat effects or an effect granting multiple turns. The supported floor still applies.</p>
+        {% endif %}
+        {% if p.result.findings|selectattr("code", "equalto", "land_denial_answer_conflict")|list %}
+          <p>Your land-denial answer conflicts with a confirmed land-denial effect. The supported floor still applies.</p>
+        {% endif %}
+        <p>Unknown is not No. Answer for interactions you built the deck to use, including planned extra-turn recurrence. Accidental interactions with opponents' cards do not establish intent.</p>
         <form action="/decks/{{ deck.id }}/bracket/preview" method="post">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           <input type="hidden" name="composition" value="{{ p.composition }}">
-          {% for key, question in [("combo", "Do you intend to use a two-card combo?"), ("extra_turns", "Do you intend to take multiple extra turns?"), ("land_denial", "Does this deck employ mass land denial?")] %}
+          {% for key, question in [("combo", "Do you intend to use an infinite or game-winning two-card combo?"), ("extra_turns", "Do you intend to take multiple extra turns?"), ("land_denial", "Does this deck employ mass land denial?")] %}
             <label>
               {{ question }}
               <select name="{{ key }}">
@@ -79,7 +88,18 @@
       {% else %}
         <p>Deck contents are not tracked; no bracket floor is available.</p>
       {% endif %}
-      <p class="muted">Ruleset {{ p.result.ruleset_id }}. Evidence coverage remains incomplete during the preview.</p>
+      {% if p.result.complete %}
+        <p><strong>Supported restriction assessment complete.</strong> This includes owner answers; it is not verification of legality, power level, speed, or Exhibition eligibility.</p>
+      {% else %}
+        <p><strong>Assessment incomplete.</strong> No detected restriction is not proof that none exists.</p>
+        <ul>{% for limitation in p.result.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if p.unsupported_cards %}
+        <details><summary>Cards outside supported interaction coverage ({{ p.unsupported_cards|length }})</summary>
+          <p>{{ p.unsupported_cards|join(", ") }}</p>
+        </details>
+      {% endif %}
+      <p class="muted">Ruleset {{ p.result.ruleset_id }} · Engine {{ p.result.engine_version }}. Conditional effects remain context for review. Owner answers cannot override confirmed mechanical restrictions. Discuss expectations with your table.</p>
     </section>
   {% endif %}
 

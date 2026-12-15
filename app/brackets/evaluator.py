@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 RULESET_ID = "2026-12-14"
-ENGINE_VERSION = "2.1.0"
+ENGINE_VERSION = "2.2.0"
 
 
 @dataclass(frozen=True)
@@ -26,6 +26,7 @@ class Evaluation:
     ruleset_id: str
     list_version: str
     engine_version: str = ENGINE_VERSION
+    limitations: tuple[str, ...] = ()
 
 
 def load_ruleset() -> dict:
@@ -43,6 +44,9 @@ def evaluate(
     detected_two_card_combos: Iterable[str] = (),
     extra_turn_cards: Iterable[str] = (),
     evidence_complete: bool = False,
+    evidence_gaps: Iterable[str] = (),
+    multiple_extra_turns: Iterable[str] = (),
+    land_denial_intent: bool | None = None,
 ) -> Evaluation:
     """Evaluate canonical played names and separately supplied intent evidence.
 
@@ -58,7 +62,14 @@ def evaluate(
     findings: list[Finding] = []
     if not contents_tracked:
         return Evaluation(
-            None, (), (), (), False, rules["ruleset_id"], rules["game_changer_list_version"]
+            None,
+            (),
+            (),
+            (),
+            False,
+            rules["ruleset_id"],
+            rules["game_changer_list_version"],
+            limitations=("Deck contents are untracked.",),
         )
     floor = 2
     for tier in rules["brackets"][1:]:
@@ -87,7 +98,30 @@ def evaluate(
         findings.append(Finding("intended_multiple_extra_turns", turns, 4))
     elif turns and extra_turn_intent is None:
         findings.append(Finding("extra_turn_intent_review", turns))
-    complete = evidence_complete and not any(f.code.endswith("_review") for f in findings)
+    mechanical_turns = tuple(sorted(set(multiple_extra_turns)))
+    if mechanical_turns:
+        floor = max(floor, 4)
+        findings.append(Finding("multiple_extra_turn_effects", mechanical_turns, 4))
+        if extra_turn_intent is False:
+            findings.append(Finding("extra_turn_answer_conflict", mechanical_turns))
+    if land_denial_intent is True:
+        floor = max(floor, 5)
+        findings.append(Finding("owner_confirmed_mass_land_denial", (), 5))
+    elif land_denial_intent is False and denial:
+        findings.append(Finding("land_denial_answer_conflict", denial))
+    gaps = list(evidence_gaps)
+    if any(f.code.endswith("_conflict") for f in findings):
+        gaps.append("Owner answers conflict with confirmed mechanical evidence.")
+    if not evidence_complete:
+        gaps.append("Interaction coverage has not been established.")
+    for label, answer in (
+        ("two-card combo", combo_intent),
+        ("multiple extra turns", extra_turn_intent),
+        ("mass land denial", land_denial_intent),
+    ):
+        if answer is None:
+            gaps.append(f"Owner intent is unknown: {label}.")
+    complete = not gaps and not any(f.code.endswith("_review") for f in findings)
     return Evaluation(
         floor,
         gc,
@@ -96,4 +130,5 @@ def evaluate(
         complete,
         rules["ruleset_id"],
         rules["game_changer_list_version"],
+        limitations=tuple(gaps),
     )

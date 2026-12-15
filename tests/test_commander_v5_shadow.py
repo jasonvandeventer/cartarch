@@ -69,7 +69,9 @@ def test_fresh_combo_evidence_and_changed_input(db, user):
     combo = DeckCombo(
         deck_id=deck.id,
         fingerprint=deck_combo_fingerprint(resolved_deck_rows(db, deck, user.id)),
-        payload=json.dumps({"included": [{"card_names": ["A", "B"]}]}),
+        payload=json.dumps(
+            {"included": [{"card_names": ["A", "B"], "results": ["Infinite mana"]}]}
+        ),
     )
     db.add(combo)
     db.flush()

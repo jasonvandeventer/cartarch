@@ -65,7 +65,14 @@ def test_untracked_deck():
 
 def test_missing_evidence_is_not_complete():
     assert not evaluate([]).complete
-    assert evaluate([], evidence_complete=True).complete
+    assert not evaluate([], evidence_complete=True).complete
+    assert evaluate(
+        [],
+        evidence_complete=True,
+        combo_intent=False,
+        extra_turn_intent=False,
+        land_denial_intent=False,
+    ).complete
 
 
 def test_category_counts_are_unique():

@@ -2,16 +2,23 @@
 
 import hashlib
 import json
+from collections import Counter
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.brackets.evaluator import ENGINE_VERSION, evaluate, load_ruleset
-from app.brackets.evidence import collect_candidates, strong_evidence
+from app.brackets.evidence import (
+    classify_combos,
+    collect_candidates,
+    strong_evidence,
+    unsupported_cards,
+)
 from app.brackets.intent import load_intent
 from app.brackets.repository import append_evaluation, latest_evaluation
 from app.combo_refresh_service import deck_combo_status
-from app.deck_service import resolved_deck_rows
+from app.deck_service import COMMANDER_DECK_SIZE, resolved_deck_rows
+from app.game_service import deck_commander_cards
 from app.models import Deck
 
 
@@ -30,9 +37,8 @@ def prepare_evaluation(
 ) -> dict | None:
     """Prepare current local evidence without writing.
 
-    This stage verifies composition and fresh combo candidates only. Land denial
-    and extra-turn evidence are not yet fully resolved, so completeness is false.
-    No production callers should use this as a definitive classification.
+    Completeness is bounded to supported restrictions, not legality or power.
+    Missing data, unknown intent and unsupported interactions remain explicit.
     """
     deck = session.scalar(select(Deck).where(Deck.id == deck_id, Deck.user_id == user_id))
     if deck is None:
@@ -42,26 +48,44 @@ def prepare_evaluation(
     tracked = bool(deck.contents_tracked and deck.storage_location_id is not None)
     rows = resolved_deck_rows(session, deck, user_id) if tracked else []
     names = sorted({row.card.name for row in rows if row.card})
-    played = sorted({(row.card.name, row.role or "") for row in rows if row.card})
+    commanders = sorted({c.name for c in deck_commander_cards(session, deck, limit=100)})
+    quantities = Counter()
+    for row in rows:
+        if row.card:
+            role = "commander" if row.card.name in commanders else "main"
+            quantities[(row.card.name, role)] += row.quantity or 0
+    played = sorted((name, role, quantity) for (name, role), quantity in quantities.items())
+    composition = _digest({"played": played, "commanders": commanders, "tracked": tracked})
     status = deck_combo_status(session, deck.id, rows) if tracked else None
-    payload = status["combos"] if status and not status["stale"] else None
-    candidates = []
-    known = {name.casefold() for name in names}
-    if isinstance(payload, dict) and isinstance(payload.get("included"), list):
-        for combo in payload["included"]:
-            if not isinstance(combo, dict):
-                continue
-            pieces = combo.get("card_names")
-            if not isinstance(pieces, list) or len(pieces) != 2:
-                continue
-            if not all(isinstance(piece, str) for piece in pieces):
-                continue
-            if len({piece.casefold() for piece in pieces}) != 2:
-                continue
-            if not all(piece.casefold() in known for piece in pieces):
-                continue
-            candidates.append(" + ".join(sorted(pieces)))
-    composition = _digest(played)
+    combo_state = status["state"] if status else "missing"
+    payload = status["combos"] if status and combo_state == "fresh" else None
+    candidates, contextual = [], []
+    if combo_state == "fresh":
+        combo_state, candidates, contextual = classify_combos(
+            payload, {name.casefold() for name in names}
+        )
+    gaps = []
+    contents_complete = (
+        tracked
+        and sum(quantities.values()) == COMMANDER_DECK_SIZE
+        and bool(commanders)
+        and set(commanders) <= set(names)
+        and all(row.card and (row.quantity or 0) > 0 and not row.is_pending for row in rows)
+    )
+    if not contents_complete:
+        gaps.append("Contents need 100 resolved cards, a present commander, and no pending rows.")
+    cache_commanders = sorted({r.card.name for r in rows if r.card and r.role == "commander"})
+    if cache_commanders != commanders:
+        gaps.append("Combo cache commander roles differ from the resolved commander identity.")
+    if combo_state != "fresh":
+        gaps.append(f"Combo evidence is {combo_state}.")
+    if contextual:
+        gaps.append(
+            "Two-card interactions have finite or unknown outcomes; manual review is needed."
+        )
+    unsupported = unsupported_cards(rows)
+    if unsupported:
+        gaps.append("Some card interactions are outside supported evidence coverage.")
     intent = load_intent(session, deck.id, user_id, composition)
     if combo_intent is None:
         combo_intent = intent.get("combo")
@@ -71,11 +95,8 @@ def prepare_evaluation(
     flat_turns, confirmed_denial = strong_evidence(rows)
     turns = sorted(set(turns + flat_turns))
     denial = sorted(set(denial + confirmed_denial))
-    if len(flat_turns) > 1 or any(name.casefold() == "time stretch" for name in flat_turns):
-        extra_turn_intent = True
-    confirmed = confirmed_denial
-    if intent.get("land_denial") is True:
-        confirmed = denial or ["Owner confirmed mass land denial"]
+    flat_count = sum(quantity for (name, _), quantity in quantities.items() if name in flat_turns)
+    mechanical_turns = flat_turns if flat_count > 1 or "Time Stretch" in flat_turns else []
     result = evaluate(
         names,
         contents_tracked=tracked,
@@ -83,21 +104,27 @@ def prepare_evaluation(
         extra_turn_intent=extra_turn_intent,
         detected_two_card_combos=candidates,
         extra_turn_cards=turns,
-        mass_land_denial=confirmed,
-        evidence_complete=False,
+        mass_land_denial=confirmed_denial,
+        land_denial_intent=intent.get("land_denial"),
+        multiple_extra_turns=mechanical_turns,
+        evidence_complete=True,
+        evidence_gaps=gaps,
     )
     fingerprint = _digest(
         {
             "rules": load_ruleset(),
             "engine": ENGINE_VERSION,
             "tracked": tracked,
-            "played": played,
+            "composition": composition,
+            "evidence_gaps": gaps,
+            "unsupported": unsupported,
+            "combo_state": combo_state,
             "combo_payload": payload,
             "combo_intent": combo_intent,
             "extra_turn_intent": extra_turn_intent,
             "turn_candidates": turns,
             "denial_candidates": denial,
-            "confirmed_denial": confirmed,
+            "confirmed_denial": confirmed_denial,
             "flat_turns": flat_turns,
             "land_denial_intent": intent.get("land_denial"),
         }
@@ -110,9 +137,13 @@ def prepare_evaluation(
         "turn_candidates": turns,
         "denial_candidates": denial,
         "flat_turns": flat_turns,
-        "confirmed_denial": confirmed,
+        "confirmed_denial": confirmed_denial,
         "combo_candidates": sorted(set(candidates)),
-        "combo_fresh": isinstance(payload, dict) and isinstance(payload.get("included"), list),
+        "combo_fresh": combo_state == "fresh",
+        "combo_state": combo_state,
+        "contextual_combos": contextual,
+        "unsupported_cards": unsupported,
+        "contents_complete": contents_complete,
     }
 
 

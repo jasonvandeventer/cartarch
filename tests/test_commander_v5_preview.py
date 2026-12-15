@@ -32,6 +32,6 @@ def test_preview_controls(client, db, user, monkeypatch):
     assert client.post(url + "/preview", data=data, follow_redirects=False).status_code == 303
     db.expire_all()
     assert db.get(Deck, deck.id).declared_bracket == 3
-    assert "Provisional minimum: Bracket 4" in client.get(url).text
+    assert "Supported restriction floor: Bracket 4" in client.get(url).text
     data["composition"] = "stale"
     assert client.post(url + "/preview", data=data).status_code == 409
