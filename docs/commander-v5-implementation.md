@@ -17,8 +17,8 @@ Production publication requires explicit owner approval. No production tags or m
 - [x] DEV-010.3: bounded pagination, seven-day evidence aging, independent legacy recovery and synthetic comparison matrix.
 - [x] DEV-010.4: import and compare six authorized development decks; correct live retrieval and preview defects.
 - [x] DEV-010.5: reviewed material interactions, finite outcomes, legacy terminology and evidence presentation.
-- [ ] DEV-011: integrate the validated subsystem across application surfaces without losing evidence distinctions.
-- [ ] Integrate active UI/public/API surfaces and refresh/supersede the dated legality overlay.
+- [x] DEV-011: integrate the validated subsystem behind reversible activation without losing evidence distinctions.
+- [x] Integrate private UI, preserve public/API compatibility, and define reviewed legality-overlay replacement.
 - [ ] Rehearse fresh installation, upgrade and v4 rollback on expanded schema.
 - [ ] Broader integration/rollback acceptance before activation (six-deck shadow comparison completed).
 - [ ] Owner review and approval before production publication.
@@ -863,3 +863,139 @@ separate dimensions and explicit uncertainty; it must not turn the baseline into
 recommended declaration or promote legacy density heuristics to v5 restrictions.
 This is not authorization to activate globally, deploy, or skip integration/rollback
 acceptance and the later owner release decision.
+
+## DEV-011 — application-wide integration and compatibility
+
+Starting commit `fbd59991a1cd3c3acc43fd353f3c786f6fd9913e`, authorized feature branch.
+Independently confirmed [CI #1243](https://github.com/jasonvandeventer/cartarch/actions/runs/49585332303)
+completed successfully: PostgreSQL, SQLite and image/browser jobs all passed for that
+exact commit. Clean preflight, complete AGENTS/ledger/synthetic and private acceptance
+reports read, pinned Ruff 0.15.15 and executable `.githooks` verified.
+
+The [consumer inventory, compatibility matrix and activation/rollback instructions](commander-v5-integration.md)
+cover every identified bracket surface. Private list/detail/evaluation interfaces are
+integrated; public shares and existing API/MCP export contracts intentionally retain
+their bracket-free allowlists. Game history, ratings, matchmaking data and collection
+analytics are not reinterpreted as v5 classifications. No schema or production changes.
+
+### Activation, presentation and reliability
+
+`COMMANDER_V5_ACTIVE` is explicit and false by default. Legacy/no-shadow, legacy/shadow
+and active-v5 modes are supported. Active implies the local v5 evaluation worker even
+if the optional legacy shadow flag is false. Invalid activation values fail startup.
+Returning to legacy presentation does not modify records. Numeric owner declarations
+remain unchanged. V5 tier names come from the reviewed dataset; the active evaluation
+page does not display legacy VERIFIED claims or treat baseline 2 as downgrade advice.
+
+The central private presentation contract supplies saved supported minimums, names,
+known conflicts and evidence state. Lists add two batched owner-scoped queries, reuse
+canonical membership/anchors already loaded, and never call the full shadow evaluator.
+Detail badges use the same contract. Current composition, effective answers, Oracle
+text/type and exact reviewed rule/evidence contents validate saved summaries. Missing
+or obsolete summaries are pending/outdated until refreshed. Malformed matching-fingerprint
+snapshots are repairable rather than skipped. Age-expired/missing combo evidence does
+not conceal a still-current mechanical or owner-confirmed restriction. Compact summaries
+remain partial; full assessment retains all six independent dimensions and separate
+format-legality limitations. No request-path network call was introduced.
+
+The owner explicitly authorized retaining the latest **100 v5 snapshots per deck**.
+A new append serializes on the deck and prunes only older v5 snapshots in the same
+transaction. Rollback restores insertion/pruning. Unchanged input does not append.
+Legacy archives, legacy estimates, declarations and owner answers are not pruned.
+No bulk history migration runs; pre-existing excess history is bounded on its next append.
+
+The dated dataset remains authoritative independently of legacy uncategorized GC sync.
+A reviewed future `legality_overrides` mapping replaces the prior unban fallback,
+including explicit rebans or an empty mapping retiring the overlay. Legality remains
+independent of bracket activation; the reviewed override cache keys the dated ruleset.
+No official rule/category change or production data refresh was performed here.
+
+### Development acceptance and performance
+
+The six already-authorized development decks were evaluated through existing read-only
+comparison tooling. All supported minimums, composition fingerprints, saved owner answers,
+unknown intent, unset current declarations and separate cached-legality findings remain
+unchanged. All six caches remain fresh and all six assessments partial. Legacy estimates,
+findings and owner-intent records retain their DEV-010.5 digest. No redundant upstream
+submission or production access occurred. New private v5 summaries were saved locally.
+
+An isolated temporary loopback candidate server used the validated `cartarch_dev`
+configuration, with startup daemons disabled for controlled rendering measurements;
+the existing development application and its configuration were preserved. Worker mode
+selection and refresh behavior were separately covered by regression tests. Chromium
+and Firefox exercised all six evaluation pages plus the deck list at 390/1400px in
+legacy, active-v5 and return-to-legacy modes: **84 page checks**, with additional badge
+and evidence-note bounds checks. Visual inspection caught and corrected compressed
+mobile evidence notes; new browser regressions pin the wrapping layout.
+
+Timing uses ten warm HTTP samples per surface/mode after one warm-up. Final
+measurements were repeated without concurrent regression suites:
+
+| Surface | Original baseline | Candidate legacy | Active v5 | Return to legacy |
+| --- | ---: | ---: | ---: | ---: |
+| Six-deck list | 38.55 ms | 37.16 ms | 41.87 ms | 39.46 ms |
+| Representative detail | 42.51 ms | 42.11 ms | 43.90 ms | 42.66 ms |
+| Bracket page | 10.85 ms | 11.84 ms | 10.61 ms | 10.79 ms |
+
+These are medians, not production load-test claims. Active list/detail incremental
+cost versus candidate legacy was approximately 4.7 / 1.8 ms. The active list had a
+107.18 ms maximum outlier; earlier contended runs were slower. All raw samples'
+median/max summaries are private. The active list query-count regression remains
+constant from one to thirteen non-variant decks. Existing shared-variant resolution
+costs remain an explicitly retained scaling limitation.
+
+### Validation checkpoint
+
+Implementation/test staged diff SHA-256 (`git diff --cached --binary -- app tests`,
+excluding documentation):
+`cf2482faf0e967613cd062d3300c01278684c141d0148fce95ffc74edd55d659`.
+
+- Ruff 0.15.15: actual whole-tree lint/format checks passed, exit 0; 379 files formatted.
+- Targeted SQLite initial compatibility gate: 88 passed; final integration review:
+  19 passed. Targeted PostgreSQL on the final Python implementation: 95 passed, exit 0.
+- Full SQLite: 2,400 passed, 5 skipped, exit 0 (82.32s).
+- Full PostgreSQL: 2,404 passed, 1 skipped, exit 0 (668.33s).
+- Chromium/Firefox final suite: exit 0; **120 Commander checks**, 52 existing general
+  assertions, ten Python fixture tests, plus game setup/art/token/ratings regressions.
+- Nineteen new pytest cases cover modes, defaults, invalid configuration, current
+  findings during incomplete evidence, owner isolation, API/public compatibility,
+  rollback, retention/transaction rollback, malformed snapshot recovery, Oracle/rules/
+  composition/answer invalidation, legality replacement and constant query count.
+- Direct mandatory `.githooks/pre-commit`: exit 0; staged pinned Ruff lint/format,
+  pre-commit Ruff and deptry passed. Hooks remained enabled; no bypass.
+- Complete implementation/templates/CSS/tests/documentation diff reviewed for privacy,
+  correct invalidation, atomic retention, compatibility, no request-network work,
+  bounded writes and scope. `git diff --check` passed.
+
+Commands use the existing isolated wrapper; PostgreSQL regression URLs are only
+`cartarch_test` at `127.0.0.1:55432`. Local and explicitly authorized CI endpoint
+regressions remain intact; no existing port-5432 service was contacted.
+
+```sh
+.venv/bin/ruff --version
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/test_commander_v5_integration.py -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/test_commander_v5_integration.py tests/test_commander_v5_shadow.py tests/test_commander_v5_preview.py tests/test_commander_v5_repository.py tests/test_commander_v5_refresh.py tests/test_deck_public_share.py tests/test_api_token.py tests/test_comparison_endpoint.py tests/test_gc_sync.py -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite npm run test:browser
+PATH="$PWD/.venv/bin:$PATH" .githooks/pre-commit
+```
+
+Intermediate runs are not counted as final passes: a superseded PostgreSQL run was
+interrupted during review (exit 1 from pytest teardown after SIGINT). A cross-user
+test initially expected 404 for the detail page; existing behavior is a generic 200
+missing-deck page, so the regression now pins that compatibility contract and absence
+of private evidence. Temporary acceptance-server port reuse initially failed safely
+without contacting another service; the verified empty listener was reused after
+allowing closed-connection TIME_WAIT reuse. Mobile layout correction was validated
+with final browser reruns. No known failing gate is waived.
+
+Local validation is complete. Ready for DEV-012 installation/upgrade and actual-v4-binary
+rollback rehearsal subject to the new independent CI gate. Presentation rollback is tested; binary/schema
+rollback is not claimed. Selected interaction coverage remains partial, old caches
+can lack setup metadata, and large shared-variant portfolios need separate performance
+work. The nine-table baseline drift remains recorded separately and untouched. Global
+activation, actual production comparisons, publishing, deployment and PR merge remain
+outside this batch and require their separate authorization.

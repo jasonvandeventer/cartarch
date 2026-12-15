@@ -16820,3 +16820,17 @@ body.cmp-lobby-body { height: auto; min-height: 100dvh; overflow-y: auto; }
     min-height: 44px; padding: 0.5rem 0; box-sizing: border-box; cursor: pointer;
   }
 }
+
+/* V5 summaries have their own line; keep long evidence notes readable on phones. */
+.commander-meta { flex-wrap: wrap; }
+.commander-summary { display: block; flex: 1 0 100%; min-width: 0; max-width: 100%; }
+.commander-summary .deck-bracket-chip { display: inline-block; max-width: 100%; }
+.commander-summary-note {
+  display: block;
+  margin-top: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

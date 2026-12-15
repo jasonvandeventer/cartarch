@@ -30,8 +30,8 @@
   {% if commander_preview %}
     {% set p = commander_preview %}
     <section class="panel bracket-v2-panel" id="commander-preview">
-      <h3 class="panel-title">December 2026 bracket preview</h3>
-      <p class="muted">Experimental assessment, not the active bracket. Brackets describe matchmaking expectations, not format legality.</p>
+      <h3 class="panel-title">{{ "Commander bracket assessment" if commander_active else "December 2026 bracket preview" }}</h3>
+      <p class="muted">{% if not commander_active %}Experimental assessment, not the active bracket. {% endif %}Brackets describe matchmaking expectations, not format legality.</p>
       {% if p.result.floor is not none %}
         <p><strong>Supported restriction floor: Bracket {{ p.result.floor }} · {{ p.tiers[p.result.floor - 1].name }}</strong></p>
         {% if p.result.floor == 2 %}<p>Bracket 2 is the calculation baseline, not a recommendation to downgrade. Exhibition suitability requires table context; this baseline alone does not establish a declaration conflict.</p>{% endif %}
@@ -41,7 +41,7 @@
           {% endfor %}
         </ul>
         <p>Current declaration: {{ deck.declared_bracket or "undeclared" }}. Compatibility: {{ p.dimensions.declared_bracket }}.</p>
-        {% if p.dimensions.declared_bracket == "known conflict" %}<p><strong>Your existing declaration conflicts with this preview. It has not been changed.</strong></p>{% endif %}
+        {% if p.dimensions.declared_bracket == "known conflict" %}<p><strong>Your existing declaration conflicts with this assessment. It has not been changed.</strong></p>{% endif %}
         {% if p.result.findings|selectattr("code", "equalto", "extra_turn_answer_conflict")|list %}<p>Your extra-turn answer conflicts with multiple flat effects or an effect granting multiple turns. The supported floor still applies.</p>{% endif %}
         {% if p.result.findings|selectattr("code", "equalto", "land_denial_answer_conflict")|list %}<p>Your land-denial answer conflicts with a confirmed land-denial effect. The supported floor still applies.</p>{% endif %}
       {% else %}
@@ -117,14 +117,14 @@
             <button type="submit">Save intent and evaluate</button>
           </form>
         </details>
-        {% if p.saved %}<p class="muted">Last saved preview: {{ p.saved.generated_at }}{% if p.saved.input_fingerprint != p.fingerprint %} · outdated{% endif %}</p>{% endif %}
+        {% if p.saved %}<p class="muted">Last saved assessment: {{ p.saved.generated_at }}{% if p.saved.input_fingerprint != p.fingerprint %} · outdated{% endif %}</p>{% endif %}
       {% endif %}
       <p class="muted">Ruleset {{ p.result.ruleset_id }} · Engine {{ p.result.engine_version }}. Owner answers cannot override confirmed mechanical restrictions. Discuss expectations with your table.</p>
     </section>
   {% endif %}
 
-  {% set floor = bracket_v2.floor_bracket if bracket_v2 else none %}
-  {% set violation = deck.declared_bracket and floor and deck.declared_bracket < floor %}
+  {% set floor = commander_presentation.floor if commander_active else bracket_v2.floor_bracket if bracket_v2 else none %}
+  {% set violation = commander_presentation.violation if commander_active else deck.declared_bracket and floor and deck.declared_bracket < floor %}
 
   <section class="panel bracket-v2-panel">
     <h3 class="panel-title">Declared bracket</h3>
@@ -146,7 +146,7 @@
             Declare:
             <select name="declared_bracket">
               <option value="">— undeclared —</option>
-              {% for b, lbl in [(1, "1 · Exhibition"), (2, "2 · Core"), (3, "3 · Upgraded"), (4, "4 · Optimized"), (5, "5 · cEDH")] %}
+              {% for b, lbl in bracket_options %}
                 <option value="{{ b }}" {% if deck.declared_bracket == b %}selected{% endif %}>{{ lbl }}</option>
               {% endfor %}
             </select>
@@ -157,6 +157,7 @@
     </div>
   </section>
 
+  {% if not commander_active %}
   {% if violation %}
     <section class="panel bracket-violation-panel">
       <h3 class="panel-title">⚠ Declaration below the floor</h3>
@@ -233,5 +234,11 @@
         <button type="submit">Run Evaluation</button>
       </form>
     </section>
+  {% endif %}
+  {% else %}
+    <form action="/decks/{{ deck.id }}/bracket/refresh" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">Save current local assessment</button>
+    </form>
   {% endif %}
 {% endblock %}

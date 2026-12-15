@@ -2274,12 +2274,20 @@ def list_decks(session: Session, user_id: int) -> list[Deck]:
     # (never estimated on the request path). Local import: combo_refresh_service
     # imports from this module, so top-level would cycle.
     from app.bracket_v2_service import gc_list_version
+    from app.brackets import presentation
     from app.combo_freshness import estimate_needs_recovery
     from app.combo_refresh_service import combo_status_for_row
     from app.deck_composition import resolve_deck_composition
     from app.models import DeckCombo, DeckCommander
 
     _deck_ids = [d.id for d in decks]
+    _v5 = presentation.active()
+    _snapshots, _intents = (
+        presentation.summary_maps(session, user_id, _deck_ids) if _v5 else ({}, {})
+    )
+    _identity = presentation.rules_identity() if _v5 else None
+    for deck in decks:
+        deck.commander_presentation = presentation.present(deck) if _v5 else None
     _est_map: dict[int, dict] = {}
     _combo_map: dict[int, DeckCombo] = {}
     # #123 — GC-list version participates in staleness alongside the decklist
@@ -2388,12 +2396,19 @@ def list_decks(session: Session, user_id: int) -> list[Deck]:
             and deck.bracket_floor
             and deck.declared_bracket < deck.bracket_floor
         )
-        _status = combo_status_for_row(
-            _combo_map.get(deck.id),
-            resolve_deck_composition(
-                session, deck, user_id, _analytics_rows, anchors=_anchors.get(deck.id, [])
-            ),
+        _canonical = resolve_deck_composition(
+            session, deck, user_id, _analytics_rows, anchors=_anchors.get(deck.id, [])
         )
+        _status = combo_status_for_row(_combo_map.get(deck.id), _canonical)
+        if _v5:
+            deck.commander_presentation = presentation.from_snapshot(
+                deck,
+                _canonical,
+                _status,
+                _snapshots.get(deck.id),
+                _intents.get(deck.id, {}),
+                _identity,
+            )
         deck.bracket_stale = _status["stale"] or estimate_needs_recovery(
             _est, _status["computed_at"], _gc_ver
         )

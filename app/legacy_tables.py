@@ -220,7 +220,7 @@ scryfall_cards = Table(
 )
 
 
-# v5: separate append-only evaluation snapshots. Legacy readers remain unchanged.
+# v5: separate evaluation snapshots (latest 100 per deck). Legacy readers remain unchanged.
 commander_evaluations = Table(
     "commander_evaluations",
     metadata,

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from dataclasses import asdict
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -49,6 +50,8 @@ def prepare_evaluation(
         raise LookupError("Deck not found")
     if deck.retired_at is not None:
         return None
+    from app.brackets.presentation import card_evidence_identity
+
     canonical = resolve_deck_composition(session, deck, user_id)
     tracked, rows, commanders = canonical.tracked, canonical.rows, canonical.commanders
     names = sorted({row.card.name for row in rows if row.card and (row.quantity or 0) > 0})
@@ -191,6 +194,7 @@ def prepare_evaluation(
     }
     return {
         "dimensions": dimensions,
+        "card_evidence": card_evidence_identity(rows),
         "reviewed_evidence": reviewed,
         "reviewed_interactions": interaction_review,
         "interaction_details": interaction_details(payload),
@@ -208,6 +212,11 @@ def prepare_evaluation(
         "fingerprint": fingerprint,
         "composition": composition,
         "intent": intent,
+        "effective_answers": {
+            "combo": combo_intent,
+            "extra_turns": extra_turn_intent,
+            "land_denial": intent.get("land_denial"),
+        },
         "turn_candidates": turns,
         "denial_candidates": denial,
         "flat_turns": flat_turns,
@@ -235,9 +244,26 @@ def shadow_evaluate(
     )
     if prepared is None:
         return None
+    from app.brackets.presentation import snapshot_summary
+
     latest = latest_evaluation(session, deck_id, user_id)
     fingerprint = prepared["fingerprint"]
-    if latest is not None and latest["input_fingerprint"] == fingerprint:
+    summary = snapshot_summary(prepared)
+    expected_payload = json.dumps(
+        {**asdict(prepared["result"]), "presentation": summary}, sort_keys=True
+    )
+    if (
+        latest is not None
+        and latest["input_fingerprint"] == fingerprint
+        and latest["payload"] == expected_payload
+    ):
         return latest
-    append_evaluation(session, deck_id, user_id, fingerprint, prepared["result"])
+    append_evaluation(
+        session,
+        deck_id,
+        user_id,
+        fingerprint,
+        prepared["result"],
+        presentation=summary,
+    )
     return latest_evaluation(session, deck_id, user_id)

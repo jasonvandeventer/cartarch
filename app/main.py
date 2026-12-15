@@ -179,6 +179,9 @@ async def lifespan(app: FastAPI):
     writer daemons → join → checkpoint the WAL → dispose the pool) is load-bearing
     for the SQLite-on-Longhorn clean-detach story — preserve it exactly.
     """
+    from app.brackets.presentation import active
+
+    active()  # Reject invalid activation configuration before startup side effects.
     # --- startup ---
     # Prevent accidental deploys with the default dev secret — sessions would be forgeable.
     if (
@@ -254,7 +257,9 @@ async def lifespan(app: FastAPI):
         thread.start()
         _daemon_threads.append(thread)
 
-    if os.getenv("COMMANDER_V5_SHADOW", "false").lower() == "true":
+    from app.brackets.presentation import shadow_enabled
+
+    if shadow_enabled():
         thread = threading.Thread(
             target=_commander_shadow_loop, daemon=True, name="commander-shadow"
         )

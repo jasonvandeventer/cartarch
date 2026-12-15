@@ -1,3 +1,4 @@
+{% from "_commander_badge.html" import commander_badge %}
 {% extends "base.html" %}
 {% from "_macros.html" import inventory_card, mana_pips, editorial_eyebrow, img_fallback %}
 
@@ -48,7 +49,9 @@
             {# #121 — declared-first chip: the owner's number beside the
                computed floor. Violation (declared < floor) turns the chip
                red; ⟳ = deck changed since evaluation, the daemon catches up. #}
-            {% if bracket_badge %}
+            {% if commander_presentation %}
+              {{ commander_badge(deck.id, commander_presentation) }}
+            {% elif bracket_badge %}
               <a href="/decks/{{ deck.id }}/bracket"
                  class="deck-bracket-chip bracket-{{ bracket_badge.declared or bracket_badge.floor }}{% if bracket_badge.violation %} bracket-violation{% endif %}"
                  title="{% if bracket_badge.declared %}Declared Bracket {{ bracket_badge.declared }}{% else %}Undeclared{% endif %}{% if bracket_badge.floor %} · contents impose a floor of {{ bracket_badge.floor }}{% endif %}{% if bracket_badge.violation %} — declaration below the floor{% endif %}{% if bracket_badge.stale %} — evidence or assessment needs refresh; retrying automatically{% endif %}">{% if bracket_badge.declared %}B{{ bracket_badge.declared }}{% else %}B?{% endif %}{% if bracket_badge.floor %} <span class="deck-bracket-floor">≥{{ bracket_badge.floor }}</span>{% endif %}{% if bracket_badge.violation %} ⚠{% endif %}{% if bracket_badge.stale %} <span class="deck-bracket-stale">⟳</span>{% endif %}</a>
