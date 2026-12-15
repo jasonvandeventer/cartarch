@@ -1060,6 +1060,7 @@ def estimate_bracket_v2(
 def persist_estimate(session: Session, deck_id: int, estimate: BracketEstimate) -> int:
     """Archive and replace the current legacy estimate and its findings."""
     from app.brackets.archive import archive_legacy
+    from app.timeutil import utc_now
 
     archive_legacy(session, deck_id)
     session.execute(
@@ -1078,11 +1079,11 @@ def persist_estimate(session: Session, deck_id: int, estimate: BracketEstimate) 
             """
             INSERT INTO deck_bracket_estimates (
                 deck_id, estimated_bracket, mechanics_bracket, intent_bracket,
-                final_bracket, floor_bracket, score, rules_version,
+                final_bracket, floor_bracket, score, rules_version, generated_at,
                 confidence_tagging_coverage, confidence_mechanics_clarity,
                 confidence_intent_alignment, confidence_combo_detection_depth
             ) VALUES (
-                :d, :bracket, :mech, :intent, :final, :floor, :score, :v,
+                :d, :bracket, :mech, :intent, :final, :floor, :score, :v, :generated_at,
                 :ctc, :cmc, :cia, :ccd
             )
             RETURNING id
@@ -1097,6 +1098,7 @@ def persist_estimate(session: Session, deck_id: int, estimate: BracketEstimate) 
             "floor": estimate.floor_bracket,
             "score": estimate.score,
             "v": estimate.rules_version,
+            "generated_at": utc_now(),
             "ctc": estimate.confidence_tagging_coverage,
             "cmc": estimate.confidence_mechanics_clarity,
             "cia": estimate.confidence_intent_alignment,

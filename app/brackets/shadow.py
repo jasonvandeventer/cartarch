@@ -11,6 +11,7 @@ from app.brackets.evidence import (
     classify_combos,
     collect_candidates,
     combo_outcomes,
+    load_evidence,
     reviewed_evidence,
     strong_evidence,
     unsupported_cards,
@@ -74,7 +75,7 @@ def prepare_evaluation(
         gaps.append(f"Combo evidence is {combo_state}.")
     if contextual:
         gaps.append(
-            "Two-card interactions have finite or unknown outcomes; manual review is needed."
+            "Interactions have finite, conditional, unknown or multi-card outcomes; review is needed."
         )
     evidence_rows = [row for row in rows if row.card and (row.quantity or 0) > 0]
     unsupported = unsupported_cards(evidence_rows)
@@ -114,6 +115,7 @@ def prepare_evaluation(
     fingerprint = _digest(
         {
             "rules": load_ruleset(),
+            "reviewed_evidence": load_evidence(),
             "engine": ENGINE_VERSION,
             "tracked": tracked,
             "composition": composition,
@@ -165,7 +167,7 @@ def prepare_evaluation(
         if not deck.declared_bracket
         else (
             "known conflict"
-            if result.floor and deck.declared_bracket < result.floor
+            if any(f.floor and deck.declared_bracket < f.floor for f in result.findings)
             else "no known conflict"
             if result.floor is not None
             else "unknown"

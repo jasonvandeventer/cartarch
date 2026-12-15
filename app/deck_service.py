@@ -2274,32 +2274,38 @@ def list_decks(session: Session, user_id: int) -> list[Deck]:
     # (never estimated on the request path). Local import: combo_refresh_service
     # imports from this module, so top-level would cycle.
     from app.bracket_v2_service import gc_list_version
-    from app.combo_refresh_service import deck_combo_fingerprint
+    from app.combo_freshness import estimate_needs_recovery
+    from app.combo_refresh_service import combo_status_for_row
     from app.deck_composition import resolve_deck_composition
     from app.models import DeckCombo, DeckCommander
-    from app.spellbook import parse_cached_combos
 
     _deck_ids = [d.id for d in decks]
     _est_map: dict[int, dict] = {}
-    _fp_map: dict[int, str] = {}
+    _combo_map: dict[int, DeckCombo] = {}
     # #123 — GC-list version participates in staleness alongside the decklist
     # fingerprint; one query for the whole render.
     _gc_ver = gc_list_version(session)
     if _deck_ids:
         _est_map = {
-            r[0]: {"final": r[1], "floor": r[2], "rules_version": r[3]}
+            r[0]: {
+                "final": r[1],
+                "floor": r[2],
+                "rules_version": r[3],
+                "generated_at": r[4],
+                "floor_bracket": r[2],
+                "final_bracket": r[1],
+            }
             for r in session.execute(
                 text(
-                    "SELECT deck_id, final_bracket, floor_bracket, rules_version "
+                    "SELECT deck_id, final_bracket, floor_bracket, rules_version, generated_at "
                     "FROM deck_bracket_estimates WHERE deck_id IN :ids"
                 ).bindparams(bindparam("ids", expanding=True)),
                 {"ids": _deck_ids},
             )
         }
-        _fp_map = {
-            dc.deck_id: dc.fingerprint
+        _combo_map = {
+            dc.deck_id: dc
             for dc in session.query(DeckCombo).filter(DeckCombo.deck_id.in_(_deck_ids))
-            if parse_cached_combos(dc.payload) is not None
         }
 
     _anchors: dict[int, list[str]] = {}
@@ -2382,16 +2388,14 @@ def list_decks(session: Session, user_id: int) -> list[Deck]:
             and deck.bracket_floor
             and deck.declared_bracket < deck.bracket_floor
         )
-        _fp = _fp_map.get(deck.id)
-        deck.bracket_stale = (
-            _fp is None
-            or _fp
-            != deck_combo_fingerprint(
-                resolve_deck_composition(
-                    session, deck, user_id, _analytics_rows, anchors=_anchors.get(deck.id, [])
-                )
-            )
-            or bool(_est and _est.get("rules_version") != _gc_ver)
+        _status = combo_status_for_row(
+            _combo_map.get(deck.id),
+            resolve_deck_composition(
+                session, deck, user_id, _analytics_rows, anchors=_anchors.get(deck.id, [])
+            ),
+        )
+        deck.bracket_stale = _status["stale"] or estimate_needs_recovery(
+            _est, _status["computed_at"], _gc_ver
         )
 
         # issue: per-deck Total Value (own rows only — inbound variant shares

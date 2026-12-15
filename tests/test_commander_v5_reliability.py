@@ -23,6 +23,8 @@ from tests.test_combo_refresh import _add_card, _deck, _patch_fetch, _user
 def reset_caches(monkeypatch):
     monkeypatch.setattr(crs, "_REFRESH_CURSOR", 0)
     monkeypatch.setattr(spellbook, "_CACHE", {})
+    monkeypatch.setattr(spellbook, "_RETRY_AT", {})
+    monkeypatch.setattr(spellbook, "_RATE_LIMIT_UNTIL", 0)
 
 
 def test_anchor_partners_quantities_request_and_cache(db, monkeypatch):
@@ -183,7 +185,7 @@ def test_upstream_malformed_response_is_not_empty_evidence(monkeypatch, response
     monkeypatch.setattr(
         spellbook.requests,
         "post",
-        lambda *a, **k: SimpleNamespace(raise_for_status=lambda: None, json=lambda: response),
+        lambda *a, **k: _response(response),
     )
     assert spellbook.fetch_deck_combos(["A"], []) is None
     assert not spellbook._CACHE
@@ -194,9 +196,7 @@ def test_upstream_empty_and_quantity_contract(monkeypatch):
 
     def post(url, **kwargs):
         sent.append(kwargs["json"])
-        return SimpleNamespace(
-            raise_for_status=lambda: None, json=lambda: {"results": {"included": []}}
-        )
+        return _response({"count": 0, "next": None, "results": {"included": []}})
 
     monkeypatch.setattr(spellbook.requests, "post", post)
     assert spellbook.fetch_deck_combos(["A", "A"], ["B"]) == {"included": []}
@@ -340,15 +340,14 @@ def test_recursion_stays_contextual_with_negative_owner_answer(db):
 
 def test_upstream_parser_preserves_physical_card_requirements(monkeypatch):
     variant = {
+        "id": "synthetic-physical-requirements",
         "uses": [{"card": {"name": "A"}, "quantity": 2}, {"card": {"name": "B"}, "quantity": 1}],
         "produces": [{"feature": {"name": "Infinite colorless mana"}}],
     }
     monkeypatch.setattr(
         spellbook.requests,
         "post",
-        lambda *a, **k: SimpleNamespace(
-            raise_for_status=lambda: None, json=lambda: {"results": {"included": [variant]}}
-        ),
+        lambda *a, **k: _response({"count": 1, "next": None, "results": {"included": [variant]}}),
     )
     assert spellbook.fetch_deck_combos(["A", "B"], []) is None
     payload = spellbook.fetch_deck_combos(["A", "A", "B"], [])
@@ -382,3 +381,16 @@ def test_zero_quantity_is_not_played_mechanical_evidence(db):
     assert prepared["result"].floor == 2
     assert not prepared["result"].complete
     assert prepared["confirmed_denial"] == []
+
+
+def _response(data, status=200, headers=None):
+    from io import BytesIO
+
+    body = BytesIO(json.dumps(data).encode())
+    return SimpleNamespace(
+        status_code=status,
+        headers=headers or {},
+        raise_for_status=lambda: None,
+        raw=SimpleNamespace(read1=lambda size, **k: body.read1(size)),
+        close=lambda: None,
+    )

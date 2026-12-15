@@ -1,20 +1,68 @@
 import json
+import math
 import time
 from collections import Counter
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 import requests
 
 _CACHE: dict = {}
 _CACHE_TTL = 3600
-_COMBO_CACHE_VERSION = 3  # Canonical quantities and validated response structure.
+_CACHE_MAX_BYTES = 2 * 1024 * 1024
+_CACHE_MAX_ENTRIES = 32
+_RETRY_AT: dict = {}
+_RATE_LIMIT_UNTIL = 0.0
+_MAX_RESPONSE_BYTES = 16 * 1024 * 1024
+_COMBO_CACHE_VERSION = 4  # Canonical quantities and validated response structure.
 
 _API_URL = "https://backend.commanderspellbook.com/find-my-combos/"
 
 # Descriptive UA (the Scryfall v4.6.4 lesson — default python-requests UAs get
 # rejected by some API fronts) + a timeout generous enough for 100-card POSTs;
 # 10s produced intermittent failures on larger decks in the daemon's cold pass.
-_HEADERS = {"User-Agent": "Cartarch/1.0 (+https://cartarch.com)", "Accept": "application/json"}
+_HEADERS = {
+    "User-Agent": "Cartarch/1.0 (+https://cartarch.com)",
+    "Accept": "application/json",
+    "Accept-Encoding": "identity",
+}
 _TIMEOUT = 30
+_MAX_PAGES = 20
+_MAX_VARIANTS = 20000
+_FETCH_DEADLINE = 120
+_RESULT_GROUPS = (
+    "included",
+    "included_by_changing_commanders",
+    "almost_included",
+    "almost_included_by_adding_colors",
+    "almost_included_by_changing_commanders",
+    "almost_included_by_adding_colors_and_changing_commanders",
+)
+
+
+def _next_page(value, processed):
+    """Never send deck contents to a server-selected host/path or query override."""
+    if not isinstance(value, str) or not value:
+        raise ValueError("Invalid continuation")
+    target = urlsplit(urljoin(_API_URL, value))
+    base = urlsplit(_API_URL)
+    if (target.scheme, target.netloc, target.path) != (
+        base.scheme,
+        base.netloc,
+        base.path,
+    ) or target.fragment:
+        raise ValueError("Unsafe continuation")
+    query = parse_qs(target.query, strict_parsing=True)
+    if set(query) - {"limit", "offset"} or "offset" not in query:
+        raise ValueError("Unexpected continuation parameters")
+    if any(len(v) != 1 or not v[0].isascii() or not v[0].isdigit() for v in query.values()):
+        raise ValueError("Invalid pagination values")
+    offset = int(query["offset"][0])
+    limit = int(query.get("limit", ["1000"])[0])
+    if offset != processed or offset <= 0 or not 1 <= limit <= 1000:
+        raise ValueError("Discontinuous pagination")
+    return _API_URL + "?" + urlencode({"limit": limit, "offset": offset})
 
 
 def fetch_deck_combos(main_names: list[str], commander_names: list[str]) -> dict | None:
@@ -29,6 +77,10 @@ def fetch_deck_combos(main_names: list[str], commander_names: list[str]) -> dict
         tuple(sorted(Counter(main_names).items())),
         tuple(sorted(Counter(commander_names).items())),
     )
+    global _RATE_LIMIT_UNTIL
+    now = time.monotonic()
+    if now < _RATE_LIMIT_UNTIL or now < _RETRY_AT.get(cache_key, 0):
+        return None
     cached = _CACHE.get(cache_key)
     if cached and time.time() - cached["ts"] < _CACHE_TTL:
         return cached["data"]
@@ -41,33 +93,128 @@ def fetch_deck_combos(main_names: list[str], commander_names: list[str]) -> dict
     }
 
     try:
-        resp = requests.post(_API_URL, json=payload, headers=_HEADERS, timeout=_TIMEOUT)
-        resp.raise_for_status()
-        raw = resp.json()
-        # shortcut: reject partial pages; add pagination before supporting >1000 variants.
-        if not isinstance(raw, dict) or raw.get("next"):
-            raise ValueError("Missing response object or incomplete paginated response")
-        results = raw.get("results")
-        if not isinstance(results, dict) or not isinstance(results.get("included"), list):
-            raise ValueError("Missing included results")
-        deck_set = set(main_names + commander_names)
-        included = [_parse_combo(c, deck_set) for c in results["included"]]
+        url, processed, expected_count = _API_URL, 0, None
+        included, seen_ids, visited = [], {}, set()
+        started = time.monotonic()
+        received = 0
+        for _page in range(_MAX_PAGES):
+            remaining = _FETCH_DEADLINE - (time.monotonic() - started)
+            if remaining <= 0 or url in visited:
+                raise ValueError("Pagination budget or cycle")
+            visited.add(url)
+            resp = requests.post(
+                url,
+                json=payload,
+                headers=_HEADERS,
+                timeout=min(_TIMEOUT, remaining),
+                allow_redirects=False,
+                stream=True,
+            )
+            try:
+                if resp.status_code in (429, 503):
+                    delay = 60.0
+                    value = resp.headers.get("Retry-After", "")
+                    try:
+                        delay = float(value)
+                    except ValueError:
+                        try:
+                            delay = (
+                                parsedate_to_datetime(value) - datetime.now(UTC)
+                            ).total_seconds()
+                        except (ValueError, TypeError, OverflowError):
+                            pass
+                    if not math.isfinite(delay):
+                        delay = 60.0
+                    _RATE_LIMIT_UNTIL = time.monotonic() + max(60, delay)
+                    raise ValueError("Upstream backoff")
+                resp.raise_for_status()
+                if 300 <= resp.status_code < 400:
+                    raise ValueError("Redirect refused")
+                body = bytearray()
+                # read1 returns available bytes rather than waiting to fill a
+                # chunk: a trickling server cannot evade the wall-clock check.
+                # Identity encoding avoids unbounded decompression allocations.
+                if resp.headers.get("Content-Encoding", "identity") != "identity":
+                    raise ValueError("Unexpected content encoding")
+                while True:
+                    chunk = resp.raw.read1(65536, decode_content=False)
+                    received += len(chunk)
+                    if (
+                        received > _MAX_RESPONSE_BYTES
+                        or time.monotonic() - started >= _FETCH_DEADLINE
+                    ):
+                        raise ValueError("Response budget exceeded")
+                    if not chunk:
+                        break
+                    body.extend(chunk)
+                raw = json.loads(body)
+            finally:
+                resp.close()
+            if not isinstance(raw, dict) or "count" not in raw or "next" not in raw:
+                raise ValueError("Missing response object")
+            results = raw.get("results")
+            if not isinstance(results, dict) or not isinstance(results.get("included"), list):
+                raise ValueError("Missing included results")
+            count = raw.get("count")
+            continuation = raw.get("next")
+            if type(count) is not int or not 0 <= count <= _MAX_VARIANTS:
+                raise ValueError("Invalid variant count")
+            if expected_count is not None and count != expected_count:
+                raise ValueError("Variant count changed during pagination")
+            expected_count = count
+            for group in _RESULT_GROUPS:
+                values = results.get(group, [])
+                if not isinstance(values, list) or not all(isinstance(v, dict) for v in values):
+                    raise ValueError("Malformed result group")
+                processed += len(values)
+            if processed > _MAX_VARIANTS:
+                raise ValueError("Variant budget exceeded")
+            for variant in results["included"]:
+                parsed = _parse_combo(variant, set(main_names + commander_names))
+                key = parsed["id"]
+                if key in seen_ids:
+                    if seen_ids[key] != parsed:
+                        raise ValueError("Conflicting duplicate variant")
+                    continue
+                seen_ids[key] = parsed
+                included.append(parsed)
+            if continuation is None:
+                if expected_count is not None and expected_count != processed:
+                    raise ValueError("Incomplete variant collection")
+                break
+            url = _next_page(continuation, processed)
+        else:
+            raise ValueError("Page budget exceeded")
         data = {"included": included}
         if not valid_combo_payload(data, Counter(main_names + commander_names)):
             raise ValueError("Malformed combo evidence")
     except Exception as exc:
         # Cause visible in the daemon logs (429 vs timeout vs 4xx matter for
         # tuning); the None contract (persist nothing, retry) is unchanged.
-        print(f"[spellbook] fetch failed: {exc!r}", flush=True)
+        if len(_RETRY_AT) >= 128:
+            _RETRY_AT.pop(next(iter(_RETRY_AT)))
+        _RETRY_AT[cache_key] = time.monotonic() + 60
+        print(f"[spellbook] fetch failed: {type(exc).__name__}", flush=True)
         return None
 
-    _CACHE[cache_key] = {"ts": time.time(), "data": data}
+    size = len(json.dumps(data).encode())
+    _CACHE.pop(cache_key, None)
+    while _CACHE and (
+        len(_CACHE) >= _CACHE_MAX_ENTRIES
+        or sum(c["size"] for c in _CACHE.values()) + size > _CACHE_MAX_BYTES
+    ):
+        _CACHE.pop(next(iter(_CACHE)))
+    if size <= _CACHE_MAX_BYTES:
+        _CACHE[cache_key] = {"ts": time.time(), "data": data, "size": size}
+    _RETRY_AT.pop(cache_key, None)
     return data
 
 
 def _parse_combo(combo: dict, deck_set: set) -> dict:
     if (
         not isinstance(combo, dict)
+        or not isinstance(combo.get("id"), str)
+        or not combo["id"].strip()
         or not isinstance(combo.get("uses"), list)
         or not isinstance(combo.get("produces"), list)
     ):

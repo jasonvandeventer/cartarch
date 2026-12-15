@@ -147,6 +147,9 @@ def classify_combos(payload: object, names: set[str]) -> tuple[str, list[str], l
             or not all(isinstance(o, str) and o.strip() for o in outcomes)
         ):
             return "malformed", [], []
+        if len(pieces) > 2:
+            contextual.add(" + ".join(sorted(pieces)))
+            continue
         if len(pieces) != 2:
             continue
         label = " + ".join(sorted(pieces))
@@ -181,15 +184,22 @@ def reviewed_evidence(rows: list) -> dict[str, list[str]]:
 
 def combo_outcomes(payload: object, names: set[str]) -> dict[str, list[str]]:
     """Classify only reviewed vocabulary; unknown labels remain unknown."""
-    groups = {key: [] for key in ("infinite", "winning", "finite", "conditional", "unknown")}
+    groups = {
+        key: [] for key in ("infinite", "winning", "finite", "conditional", "unknown", "multi_card")
+    }
     if not isinstance(payload, dict):
         return groups
     vocabulary = {f["name"].casefold(): f["classification"] for f in load_evidence()["outcomes"]}
     for combo in payload.get("included", []):
         pieces = combo["card_names"]
-        if len(pieces) != 2 or not {p.casefold() for p in pieces} <= names:
+        if not {p.casefold() for p in pieces} <= names:
             continue
         label = " + ".join(sorted(pieces))
+        if len(pieces) > 2:
+            groups["multi_card"].append(label)
+            continue
+        if len(pieces) != 2:
+            continue
         quantities = combo.get("card_quantities") or {p: 1 for p in pieces}
         if sum(quantities.values()) != 2 or combo.get("requires_templates"):
             groups["conditional"].append(label)

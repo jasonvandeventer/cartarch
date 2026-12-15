@@ -33,6 +33,7 @@ from app.brackets.evaluator import load_ruleset
 from app.brackets.intent import save_intent
 from app.brackets.repository import latest_evaluation
 from app.brackets.shadow import prepare_evaluation, shadow_evaluate
+from app.combo_freshness import estimate_needs_recovery
 from app.combo_refresh_service import deck_combo_status, load_deck_combos
 from app.db import DATA_DIR
 from app.deck_service import (
@@ -906,7 +907,7 @@ def deck_detail_page(
             _cs = (
                 deck_combo_status(session, deck.id, all_deck_rows)
                 if all_deck_rows
-                else {"stale": True}
+                else {"stale": True, "computed_at": None}
             )
             bracket_badge = {
                 "declared": deck.declared_bracket,
@@ -916,7 +917,7 @@ def deck_detail_page(
                 ),
                 # #123 — stale also when the GC list moved since evaluation
                 "stale": _cs["stale"]
-                or bool(_est and _est["rules_version"] != gc_list_version(session)),
+                or estimate_needs_recovery(_est, _cs["computed_at"], gc_list_version(session)),
             }
 
     # v3.27.9: bracket_v2 estimator no longer runs on the request path. The

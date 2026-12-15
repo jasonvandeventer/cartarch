@@ -264,10 +264,11 @@ def test_evidence_changes_create_new_snapshots(db, user, assessed_deck):
 
 def test_preview_evidence_states(client, db, user, assessed_deck, monkeypatch):
     import os
+    from datetime import timedelta
     from pathlib import Path
 
     deck, cache = assessed_deck
-    deck.declared_bracket = 2
+    deck.declared_bracket = 1
     db.commit()
     monkeypatch.setenv("COMMANDER_V5_SHADOW", "true")
     url = f"/decks/{deck.id}/bracket"
@@ -294,7 +295,18 @@ def test_preview_evidence_states(client, db, user, assessed_deck, monkeypatch):
     assert "Your land-denial answer conflicts" in incomplete.text
     assert "Supported restriction floor: Bracket 5" in incomplete.text
     assert "Combo evidence is malformed." in incomplete.text
+    from app.timeutil import utc_now
+
+    cache.payload = '{"included": []}'
+    cache.fingerprint = prepared["composition"]
+    cache.computed_at = utc_now() - timedelta(days=8)
+    db.commit()
+    expired = client.get(url)
+    assert "Combo evidence is expired." in expired.text
+    assert "Supported restriction floor: Bracket 5" in expired.text
+    assert "Assessment incomplete." in expired.text
     directory = os.getenv("AUDIT_BROWSER_FIXTURES")
     if directory:
         Path(directory, "commander-complete.html").write_text(complete.text)
         Path(directory, "commander-incomplete.html").write_text(incomplete.text)
+        Path(directory, "commander-expired.html").write_text(expired.text)

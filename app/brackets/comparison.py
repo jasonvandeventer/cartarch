@@ -39,10 +39,15 @@ def compare_deck(session, deck_id: int, user_id: int) -> dict:
     )
     if not result.complete:
         changes.append("Partial evidence: the supported minimum is not comprehensive verification.")
+    if result.floor == 2:
+        changes.append(
+            "Bracket 2 is the calculation baseline; Exhibition suitability is not assessed."
+        )
     return {
         "deck_id": deck_id,
         "previous_assessment": previous,
         "new_minimum": result.floor,
+        "supported_assessment_complete": result.complete,
         "declared_bracket": deck.declared_bracket,
         "dimensions": prepared["dimensions"],
         "game_changers": {

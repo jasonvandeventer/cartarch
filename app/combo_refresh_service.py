@@ -6,7 +6,7 @@ combo signal restored (``estimate_bracket_v2(combos=...)`` has run with
 ``combos=None`` since v3.27.9).
 
 Design invariants (design-of-record on #103):
-  * Versioned canonical fingerprints and payload validation determine freshness.
+  * Canonical fingerprints, bounded age and payload validation determine freshness.
     Fresh valid evidence costs no network; malformed evidence is retried.
   * Spellbook failure (``compute_deck_combos`` → None) persists NOTHING — the
     stale fingerprint stays, so the deck retries next pass. A genuinely empty
@@ -22,6 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.bracket_v2_service import estimate_bracket_v2, gc_list_version, persist_estimate
+from app.combo_freshness import estimate_needs_recovery, evidence_expired
 from app.deck_composition import resolve_deck_composition
 from app.deck_service import compute_deck_combos
 from app.deck_service import resolved_deck_rows as resolved_deck_rows
@@ -60,11 +61,19 @@ def refresh_stale_deck_combos(session: Session, limit: int = 3) -> int:
         try:
             composition = resolve_deck_composition(session, deck, user_id)
             status = deck_combo_status(session, deck_id, composition=composition)
-            estimate_version = session.execute(
-                text("SELECT rules_version FROM deck_bracket_estimates WHERE deck_id = :id"),
-                {"id": deck_id},
-            ).scalar()
-            needs_estimate = estimate_version is not None and estimate_version != current_gc_version
+            saved_estimate = (
+                session.execute(
+                    text(
+                        "SELECT rules_version, generated_at, floor_bracket, final_bracket FROM deck_bracket_estimates WHERE deck_id = :id ORDER BY generated_at DESC, id DESC LIMIT 1"
+                    ),
+                    {"id": deck_id},
+                )
+                .mappings()
+                .first()
+            )
+            needs_estimate = estimate_needs_recovery(
+                saved_estimate, status["computed_at"], current_gc_version
+            )
             if status["state"] == "fresh" and not needs_estimate:
                 continue
             attempts += 1
@@ -108,27 +117,38 @@ def load_deck_combos(session: Session, deck_id: int) -> dict | None:
 
 
 def deck_combo_status(session: Session, deck_id: int, rows=None, *, composition=None) -> dict:
-    """Phase B read seam with the honesty signal: the persisted combos plus
-    whether they're STALE (deck's current fingerprint ≠ the persisted one —
-    i.e. the deck changed and the daemon hasn't caught up yet). ``rows`` is the
-    caller's already-loaded resolved deck rows (no extra row query).
+    """Read-only status: fresh, composition-stale, expired, malformed or missing.
 
-    Returns ``{"combos": dict|None, "computed_at": datetime|None, "stale": bool}``;
-    combos None = never computed (surfaces hide rather than show nothing-yet)."""
+    ``stale`` is the compatibility flag for any noncurrent evidence. Valid historical
+    payloads remain available; v5 consumes only the fresh state. No network here.
+    """
     row = session.query(DeckCombo).filter(DeckCombo.deck_id == deck_id).first()
     if row is None:
         return {"combos": None, "computed_at": None, "stale": True, "state": "missing"}
-    payload = parse_cached_combos(row.payload)
     if composition is None:
         deck = session.get(Deck, deck_id)
         composition = resolve_deck_composition(session, deck, deck.user_id, rows)
+    return combo_status_for_row(row, composition)
+
+
+def combo_status_for_row(row, composition):
+    if row is None:
+        return {"combos": None, "computed_at": None, "stale": True, "state": "missing"}
+    payload = parse_cached_combos(row.payload)
     stale = row.fingerprint != composition.fingerprint or not composition.tracked
+    expired = evidence_expired(row.computed_at, utc_now())
     valid = valid_combo_payload(
         payload, None if stale else {n: q for n, _, q in composition.played}
     )
     return {
-        "state": "malformed" if not valid else "stale" if stale else "fresh",
+        "state": "malformed"
+        if not valid
+        else "stale"
+        if stale
+        else "expired"
+        if expired
+        else "fresh",
         "combos": payload if valid else None,
         "computed_at": row.computed_at,
-        "stale": stale or not valid,
+        "stale": stale or expired or not valid,
     }

@@ -14,6 +14,7 @@ Production publication requires explicit owner approval. No production tags or m
 - [x] Implement opt-in preview, owner controls, archival and deletion cleanup.
 - [x] DEV-010.2: canonical composition, versioned cache retry/fairness, reviewed evidence and assessment dimensions.
 - [x] Add isolated read-only legacy/v5 comparison tooling with synthetic regression coverage.
+- [x] DEV-010.3: bounded pagination, seven-day evidence aging, independent legacy recovery and synthetic comparison matrix.
 - [ ] Expand interaction coverage and run representative authorized development comparisons.
 - [ ] Integrate active UI/public/API surfaces and refresh/supersede the dated legality overlay.
 - [ ] Rehearse fresh installation, upgrade and v4 rollback on expanded schema.
@@ -421,3 +422,141 @@ PATH="$PWD/.venv/bin:$PATH" .venv/bin/pre-commit run --all-files
 No local browser rerun: templates and JavaScript did not change. Independent PR CI
 also exercises browser/image checks and migration rehearsal before this correction
 can unblock DEV-010.3. Nine-table baseline schema drift remains untouched.
+
+## DEV-010.3 — retrieval, aging, recovery and synthetic acceptance
+
+Starting commit: `5ef9eacff9e2385623d53d927a37e59bcb0eb512`.
+The prerequisite [CI #1240](https://github.com/jasonvandeventer/cartarch/actions/runs/49448624623)
+passed both database jobs and image/browser checks. The comparison CLI's local and
+explicit CI endpoint guards remain unchanged and their regression coverage is retained.
+Engine 2.4.0 remains opt-in. No schema or activation changes.
+
+### Retrieval contract
+
+Re-read the upstream [find-my-combos view at the reviewed commit](https://github.com/SpaceCowMedia/commander-spellbook-backend/blob/838b71bbd9a008d05ac3c72c598ce8d3d226ba43/backend/spellbook/views/find_my_combos.py).
+POST delegates to the same limit/offset paginator as GET, using the submitted deck
+on every page. Counts include all six result groups, not just included variants.
+The initial web reader was inaccessible; direct HTTPS retrieval succeeded.
+
+- Reuse identical canonical main/commander quantities on every POST. Continuations
+  must resolve to the exact HTTPS Spellbook host/path with only numeric limit/offset,
+  contiguous offsets, no credentials/fragments, and no redirects.
+- Require count/next metadata, stable total counts and correctly shaped groups.
+  Complete collection is required before publishing to memory or the database.
+  Identical included-variant IDs are deduplicated; conflicting IDs, loops, missing
+  included-variant identities on any page, malformed pages, count mismatches and failures
+  abort retrieval.
+- Bound retrieval to 20 pages, 20,000 variants and 16 MiB total response bytes.
+  Require identity encoding to avoid decompression expansion. `read1` checks available
+  bytes against a 120-second budget, so a trickling response cannot evade the clock
+  by never filling a chunk. Each socket operation has at most a 30-second timeout
+  (reduced to the remaining budget before each request); an in-flight read can exceed
+  the budget by at most that timeout. Oversized/slow results remain unverified.
+- Honor numeric and HTTP-date Retry-After on 429/503 with a global cooldown of at
+  least 60 seconds. Other failures get a 60-second composition-specific cooldown.
+  No sleeps hold the worker on a rate-limited deck. Retry bookkeeping is capped at
+  128 keys; successful-result memory caching is capped at 32 entries and 2 MiB of
+  serialized payload, with the existing one-hour TTL. Larger successful results
+  can be persisted without being retained in memory. Python object overhead is
+  additional but bounded by these entry, byte and variant limits.
+- Any failed page leaves previous persisted payload, fingerprint and timestamp intact.
+  Cooldowns and traversal cursors are process-local and reset on restart; persistent
+  scheduling and multi-worker coordination remain future scaling work.
+
+### Freshness and independent recovery
+
+`SPELLBOOK_CACHE_MAX_AGE_DAYS` defaults to 7. Accepted integer overrides are 1–30 days;
+invalid values fall back to 7, never unlimited freshness. Exactly the age boundary
+is expired. Missing/invalid/future timestamps are also expired. Status precedence is
+malformed, composition-stale (`stale`), age-expired (`expired`), fresh; absent rows are
+missing. Valid old evidence stays available as history. V5 consumes only fresh evidence,
+so expiry prevents completeness while confirmed mechanical findings remain visible.
+The list reader and detail/preview paths use the same freshness rules without network
+requests; existing flat-query list performance tests pass. Stale UI wording no longer
+promises a refresh within minutes or attributes every stale result to a deck edit.
+
+Legacy assessments retry independently when missing, invalid, on the wrong rule version,
+or older than the successful combo result. Fresh combo evidence is reused without another
+upstream request. Estimate timestamps now use explicit UTC microsecond precision instead
+of SQLite's second-resolution default, preventing endless false recovery loops. A failed
+estimate transaction rolls back its changes while leaving the already committed combo
+evidence intact. Existing historical archival behavior remains in the same transaction.
+The rotating, bounded-attempt worker still advances past failures to subsequent decks.
+
+### Comparisons and integrity review
+
+[Synthetic comparison report and six-deck import procedure](commander-v5-synthetic-comparisons.md)
+records 28 expected-versus-observed scenarios, including all requested categories.
+Expectations are explicit fixture constants derived from the official restriction
+thresholds, not generated by the evaluator. Tests persist a synthetic legacy assessment,
+then compare read-only without writing a v5 evaluation. Reports include legacy/new minima,
+Game Changer differences, mechanical/combo findings, conflicts, dimensions and limitations.
+The future six-deck procedure requires owner-supplied exports and explicit local IDs;
+no real decklists or production data were retrieved.
+
+Two integrity issues were corrected: multi-card engines now remain explicit contextual
+coverage gaps, and baseline Bracket 2 alone cannot establish a conflict with an Exhibition
+declaration. A conflict requires a supporting restriction finding. Exhibition suitability
+remains outside this restriction calculator. All six dimensions stay independent and
+format legality stays separate. Ordinary unsupported cards require no manual classification.
+The reviewed evidence corpus now participates directly in snapshot fingerprinting.
+
+Revalidated the downloaded 1,360-feature snapshot against its committed SHA-256 and
+all 13 reviewed outcome IDs/names/statuses. Re-fetched all 16 card snapshots from public
+Scryfall exact-name endpoints: name, oracle_id, oracle_text and type_line all matched.
+No reviewed coverage was expanded. Python requests was rejected by the public source;
+curl succeeded. No application read path gained network access.
+
+### DEV-010.3 validation checkpoint
+
+Implementation diff SHA-256 (`git diff --cached --binary -- app tests`, excluding
+documentation to avoid self-reference):
+`73d72f66908b8e123e3ff54836b741c37ba2a50325027bbcece082cec9213907`.
+Complete proposed diff reviewed for ownership, endpoint safety, bounded retrieval,
+transaction behavior, evidence interpretation and unintended activation or schema changes.
+
+- Ruff 0.15.15: whole-tree lint and format checks passed; 376 Python files formatted.
+- Targeted SQLite: 180 passed, 1 skipped, exit 0 (4.37 seconds).
+- Targeted PostgreSQL: 181 passed, exit 0 (44.37 seconds), including the comparison CLI.
+- Full SQLite: 2348 passed, 5 skipped, exit 0 (80.69 seconds).
+- Full PostgreSQL: 2352 passed, 1 skipped, exit 0 (637.85 seconds), only on
+  `cartarch_test` at `127.0.0.1:55432`.
+- Chromium/Firefox browser suite: exit 0; 30 preview checks per engine at 390/1400px
+  (60 total), plus all existing browser checks and 9 Python fixture tests.
+- Added 74 pytest cases (46 retrieval/recovery/integrity and 28 synthetic comparisons)
+  and 12 additional browser assertions across both engines/viewports.
+- All-files pre-commit Ruff/deptry passed, exit 0. Hooks remain `.githooks`.
+
+Exact validation commands use the existing untracked wrapper, which checks PostgreSQL
+is only `cartarch_test` at `127.0.0.1:55432` and does not print credentials:
+
+```sh
+.venv/bin/ruff --version
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest -q tests/test_commander_v5_retrieval.py tests/test_commander_v5_comparisons.py tests/test_commander_v5_reliability.py tests/test_commander_v5_completeness.py tests/test_combo_refresh.py tests/test_gc_sync.py tests/test_list_decks_golden.py tests/test_comparison_endpoint.py --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest -q tests/test_commander_v5_retrieval.py tests/test_commander_v5_comparisons.py tests/test_commander_v5_reliability.py tests/test_commander_v5_completeness.py tests/test_combo_refresh.py tests/test_gc_sync.py tests/test_list_decks_golden.py tests/test_comparison_endpoint.py --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite npm run test:browser
+PATH="$PWD/.venv/bin:$PATH" .venv/bin/pre-commit run --all-files
+```
+
+Intermediate checks found and fixed import ordering, a legacy display-key mismatch,
+the old expectation that an assessment older than its cache needed no recovery, and
+missing metadata in the new synthetic legacy-list fixture. A final format check caught
+one long explanatory string; formatting was applied without changing behavior. Final
+review tightened missing-ID validation on single-page upstream results and added five
+regressions. The in-progress full PostgreSQL run was interrupted (exit 130), then full
+SQLite/PostgreSQL validation restarted on the corrected tree. The interrupted run is
+not counted as a pass.
+
+Remaining limits: Spellbook does not provide a transactional snapshot across pages;
+stable counts/IDs cannot prove no concurrent upstream change. Retrieval beyond budgets
+is safely unavailable rather than complete. The corpus is bounded and no current evidence
+certifies every possible interaction, overall power or format legality. Age is measured
+from local successful retrieval/persistence, not upstream publication; an in-memory hit
+can be up to one hour old. No real owner comparisons, v4-binary rollback rehearsal,
+global activation or production deployment occurred. Nine-table schema drift is unchanged.
+Next: execute the authorized six-deck procedure after owner exports are supplied, then
+review remaining coverage and integration/rollback acceptance before proposing activation.

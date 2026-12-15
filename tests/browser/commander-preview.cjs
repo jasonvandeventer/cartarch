@@ -28,6 +28,11 @@ const base = process.env.AUDIT_BROWSER_URL;
       assert(await form.locator('[name="composition"]').inputValue());
       assert(await preview.getByText('Known conflict', {exact: true}).isVisible());
       checks += 7;
+      await page.goto(base + '/commander-expired.html');
+      assert(await preview.getByText('Expired', {exact: true}).isVisible());
+      assert(await preview.getByText('Assessment incomplete.', {exact: true}).isVisible());
+      assert(await preview.getByText('Supported restriction floor: Bracket 5', {exact: false}).isVisible());
+      checks += 3;
       await page.close();
     }
     console.log(`Commander preview: ${checks} checks passed (${process.env.BROWSER})`);

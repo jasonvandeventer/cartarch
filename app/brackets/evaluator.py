@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 RULESET_ID = "2026-12-14"
-ENGINE_VERSION = "2.3.0"
+ENGINE_VERSION = "2.4.0"
 
 
 @dataclass(frozen=True)

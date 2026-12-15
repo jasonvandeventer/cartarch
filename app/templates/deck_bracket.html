@@ -41,7 +41,8 @@
       <p>These states are independent. A partial assessment can identify a known declaration conflict; no known conflict does not certify compatibility or format legality.</p>
       {% if p.result.floor is not none %}
         <p><strong>Supported restriction floor: Bracket {{ p.result.floor }} · {{ p.tiers[p.result.floor - 1].name }}</strong></p>
-        {% if deck.declared_bracket and deck.declared_bracket < p.result.floor %}
+        {% if p.result.floor == 2 %}<p>Bracket 2 is the calculation baseline. Exhibition suitability requires table context; this baseline alone does not establish a declaration conflict.</p>{% endif %}
+        {% if p.dimensions.declared_bracket == "known conflict" %}
           <p>Your existing declaration conflicts with this preview. It has not been changed.</p>
         {% endif %}
         <p>Game Changers: {{ p.result.game_changers|length }} · Permanent fast mana: {{ p.result.permanent_fast_mana|length }}</p>
