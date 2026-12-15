@@ -15,10 +15,11 @@ Production publication requires explicit owner approval. No production tags or m
 - [x] DEV-010.2: canonical composition, versioned cache retry/fairness, reviewed evidence and assessment dimensions.
 - [x] Add isolated read-only legacy/v5 comparison tooling with synthetic regression coverage.
 - [x] DEV-010.3: bounded pagination, seven-day evidence aging, independent legacy recovery and synthetic comparison matrix.
-- [ ] Expand interaction coverage and run representative authorized development comparisons.
+- [x] DEV-010.4: import and compare six authorized development decks; correct live retrieval and preview defects.
+- [ ] Expand reviewed interaction coverage and resolve remaining acceptance limitations.
 - [ ] Integrate active UI/public/API surfaces and refresh/supersede the dated legality overlay.
 - [ ] Rehearse fresh installation, upgrade and v4 rollback on expanded schema.
-- [ ] Shadow comparison and development acceptance.
+- [ ] Broader integration/rollback acceptance before activation (six-deck shadow comparison completed).
 - [ ] Owner review and approval before production publication.
 
 ## Constraints
@@ -560,3 +561,131 @@ can be up to one hour old. No real owner comparisons, v4-binary rollback rehears
 global activation or production deployment occurred. Nine-table schema drift is unchanged.
 Next: execute the authorized six-deck procedure after owner exports are supplied, then
 review remaining coverage and integration/rollback acceptance before proposing activation.
+
+## DEV-010.4 — real-deck acceptance and live retrieval correction
+
+Starting commit: `cde2354564f031b829b3ec65aaa67403f8cddf24` on
+`feat/commander-brackets-v5`. Clean preflight; AGENTS.md, this ledger and the
+synthetic comparison/import procedure read. Python 3.12.13, Ruff 0.15.15 and
+executable `.githooks/pre-commit` verified. Prerequisite
+[CI #1241](https://github.com/jasonvandeventer/cartarch/actions/runs/49457463356)
+completed successfully. An initial missing-export preflight was superseded when
+all six owner-supplied files became available.
+
+The development application process predated DEV-010.3 and was restarted only on
+`127.0.0.1:18080`, preserving isolated configuration. Health passed. `/version`
+reports Chronicle `v4.20.14`, not the Git SHA; restart provenance is retained
+outside Git. Exact PostgreSQL URLs and read-only current-database queries verified
+`cartarch_dev` and `cartarch_test` at `127.0.0.1:55432`, without printing credentials.
+Existing opt-in shadow behavior was preserved; v5 was not globally activated.
+
+### Imports and evidence
+
+Six exports each contain 100 cards. All supplied names, set/collector identifiers,
+finishes, quantities and explicit commander/partner designations resolved through
+supported import APIs with zero invalid rows. Source hashes and post-import
+membership counters matched. The initially empty development collection now has
+600 exported card slots in 556 inventory membership rows and 547 reused canonical
+printing records, under a separate local acceptance account. Explicit commander
+roles and anchors agree. Deck IDs, source hashes and private reports are outside
+Git. Decks remained untracked until source validation and controlled evidence
+retrieval; they are now tracked. No production data was retrieved.
+
+All six initial Spellbook lookups failed safely without caching empty evidence.
+Live responses exposed two defects missed by synthetic fixtures: the JSON renderer
+uses camelCase group names, and the default paginator returns `count: null`.
+The previous DEV-010.3 assertion that an integer count is required is superseded.
+Verified at upstream revision `838b71bbd9a008d05ac3c72c598ce8d3d226ba43`:
+
+- [CustomPagination](https://github.com/SpaceCowMedia/commander-spellbook-backend/blob/838b71bbd9a008d05ac3c72c598ce8d3d226ba43/backend/backend/pagination.py)
+  defaults to no count query and emits a continuation whenever a page fills its limit.
+- [Settings](https://github.com/SpaceCowMedia/commander-spellbook-backend/blob/838b71bbd9a008d05ac3c72c598ce8d3d226ba43/backend/backend/settings.py)
+  select CamelCaseJSONRenderer. The previously reviewed view partitions the paginated
+  variants into six groups.
+
+The client now counts camelCase or snake_case partitions, rejects ambiguous aliases
+and malformed groups, requires all groups in uncounted mode, validates terminal
+page size/continuation consistency, and rejects count-mode changes across pages.
+Integer-count consistency remains enforced. Canonical POST bodies, exact trusted
+endpoint checks, redirect rejection, response/page/time/memory budgets, cooldowns
+and publish-only-complete evidence behavior remain intact. Database endpoint and
+read-only comparison guards are unchanged.
+
+Corrected retrieval returned valid current evidence for all six decks, including
+valid empty responses. Raw normalized responses are private. Nine HTTP regression
+cases cover counted/uncounted camelCase pagination, empty success, missing/ambiguous/
+malformed groups, truncated completion, premature continuation and count-mode changes.
+No deck exports or private deck compositions were added to tests.
+
+### Acceptance findings
+
+The supported reference-data seed populated previously empty local legacy tables:
+five rules, 59 public Scryfall Game Changers and twelve automatic tags. Initial
+assessments were retained; six reconstructed local legacy estimates were then saved
+using existing combo evidence without redundant upstream requests. They are not
+historical production assessments. The owner supplied historical brackets separately;
+these were not silently converted to current v5 declarations.
+
+Private deliverables include source/import validation, six-deck comparison matrix,
+all six evidence dimensions, separate cached-metadata legality checks, owner question
+and answer record, contextual engine analysis and discrepancy/correction recommendations.
+Two material owner answers were saved against exact current composition fingerprints;
+all other unanswered intent fields remain unknown. No card-by-card ordinary-card
+questionnaire was imposed.
+
+All six assessments remain partial. Confirmed Game Changer minimums remain visible;
+B2 results are lower bounds, not downgrade recommendations. Current legacy and v5
+Game Changer membership agrees for these imported decks. Finite amplification must
+not become a prohibited intentional infinite combo. Multiple detected multi-card
+variants do not establish the owner's primary win condition. A commander engine's
+nontoken death condition must not be erased when analyzing token copies or recursion.
+Selective targeted land removal remains contextual; a negative owner answer would
+not override a confirmed mechanical restriction.
+
+Outstanding issues: sparse reviewed coverage includes many ordinary cards; some
+upstream near-infinite outcome labels remain conservatively unknown; empty Spellbook
+results are not exhaustive interaction proofs; legacy displayed bracket can disagree
+with its floor and its combo-count wording can overstate intent. These are documented
+without expanding this correction into a legacy redesign. Format checks found no
+size, color-identity, singleton or cached Commander-legality issues; they remain
+separate from bracket classification and are not comprehensive fresh rules certification.
+
+The pre-existing nine-table schema drift remains separately recorded and untouched.
+No schemas, application JavaScript, activation flags or database safety guards changed.
+The preview contextual-results heading incorrectly described multi-card engines as
+two-card interactions; it now explicitly covers finite, conditional, unknown and
+multi-card results. The route-rendering regression and Chromium/Firefox preview
+checks cover this wording with a synthetic three-card interaction.
+
+### Validation checkpoint
+
+Implementation/test diff SHA-256 (excluding this ledger):
+`96e2b74044a57260c0b47b30234815739f73b7adb176d02e3ad4ee70a28765bb`.
+
+- `.venv/bin/ruff --version`: 0.15.15; `.venv/bin/ruff check .` and
+  `.venv/bin/ruff format --check .`: both exit 0, 376 files formatted.
+- Targeted files: `tests/test_commander_v5_retrieval.py`,
+  `tests/test_commander_v5_reliability.py`, `tests/test_commander_v5_completeness.py`.
+  SQLite: 124 passed, 1 skipped; PostgreSQL: 125 passed; both exit 0.
+- Full SQLite `pytest tests/ -q --tb=short`: 2,357 passed, 5 skipped, exit 0.
+- Browser `npm run test:browser`: exit 0; nine fixture tests, 72 Commander preview
+  checks across Chromium/Firefox, 52 general browser assertions, plus game setup,
+  commander art/partners, token faces/shared stock and ratings checks passed.
+- Commands used `/tmp/cartarch-v5-validate.py sqlite|postgres` to supply isolated
+  environments. PostgreSQL is restricted to `cartarch_test` at `127.0.0.1:55432`.
+  Existing local/CI endpoint and read-only CLI regression coverage was retained.
+- One sandboxed SQLite run stalled and was interrupted (130); the unsandboxed
+  isolated rerun passed. An earlier full PostgreSQL run was interrupted (130) to
+  restart against the additional preview correction; neither interrupted run is
+  counted as a pass. Final full PostgreSQL: 2,361 passed, 1 skipped in 638.93s,
+  exit 0, against the complete proposed implementation.
+- Complete implementation, test and documentation diff reviewed for safety,
+  correctness and scope. `git diff --check` passed. Mandatory hooks remain enabled.
+  Direct execution of `.githooks/pre-commit` on the staged implementation exited 0:
+  staged-tree pinned Ruff checks, pre-commit Ruff lint/format and deptry all passed.
+  Private execution logs and deck reports remain outside Git.
+
+Application-wide activation is not recommended yet. Next: address evidence presentation,
+review finite outcome vocabulary and contextual engine coverage, reconcile legacy
+comparison semantics, then complete integration and rollback acceptance before any
+separate activation proposal.

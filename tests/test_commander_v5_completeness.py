@@ -305,8 +305,31 @@ def test_preview_evidence_states(client, db, user, assessed_deck, monkeypatch):
     assert "Combo evidence is expired." in expired.text
     assert "Supported restriction floor: Bracket 5" in expired.text
     assert "Assessment incomplete." in expired.text
+    # Synthetic upstream three-card engine: the contextual bucket also contains
+    # multi-card results, so its heading must not call them two-card combos.
+    from tests.test_combo_refresh import _add_card
+
+    _add_card(db, user.id, deck, "Engine piece")
+    cache.fingerprint = resolve_deck_composition(db, deck, user.id).fingerprint
+    cache.computed_at = utc_now()
+    cache.payload = json.dumps(
+        {
+            "included": [
+                {
+                    "card_names": ["Armageddon", "Plains", "Engine piece"],
+                    "results": ["Infinite mana"],
+                }
+            ]
+        }
+    )
+    db.commit()
+    contextual = client.get(url)
+    assert "Contextual interactions (finite, conditional, unknown, or multi-card" in contextual.text
+    assert "Armageddon + Engine piece + Plains" in contextual.text
+    assert "Finite or unclassified two-card interactions" not in contextual.text
     directory = os.getenv("AUDIT_BROWSER_FIXTURES")
     if directory:
         Path(directory, "commander-complete.html").write_text(complete.text)
         Path(directory, "commander-incomplete.html").write_text(incomplete.text)
         Path(directory, "commander-expired.html").write_text(expired.text)
+        Path(directory, "commander-contextual.html").write_text(contextual.text)

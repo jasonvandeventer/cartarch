@@ -75,7 +75,7 @@
           <p>Conditional extra-turn effects: {{ p.reviewed_evidence.conditional_turn|join(", ") }}. These do not automatically establish intent to take multiple turns.</p>
         {% endif %}
         {% if p.contextual_combos %}
-          <p>Finite or unclassified two-card interactions (review needed): {{ p.contextual_combos|join("; ") }}</p>
+          <p>Contextual interactions (finite, conditional, unknown, or multi-card; review needed): {{ p.contextual_combos|join("; ") }}</p>
         {% endif %}
         {% if p.result.findings|selectattr("code", "equalto", "extra_turn_answer_conflict")|list %}
           <p>Your extra-turn answer conflicts with multiple flat effects or an effect granting multiple turns. The supported floor still applies.</p>

@@ -33,6 +33,11 @@ const base = process.env.AUDIT_BROWSER_URL;
       assert(await preview.getByText('Assessment incomplete.', {exact: true}).isVisible());
       assert(await preview.getByText('Supported restriction floor: Bracket 5', {exact: false}).isVisible());
       checks += 3;
+      await page.goto(base + '/commander-contextual.html');
+      assert(await preview.getByText('Contextual interactions (finite, conditional, unknown, or multi-card', {exact: false}).isVisible());
+      assert(await preview.getByText('Multi_card outcomes:', {exact: false}).isVisible());
+      assert.equal(await preview.getByText('Finite or unclassified two-card interactions', {exact: false}).count(), 0);
+      checks += 3;
       await page.close();
     }
     console.log(`Commander preview: ${checks} checks passed (${process.env.BROWSER})`);

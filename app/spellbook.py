@@ -41,6 +41,22 @@ _RESULT_GROUPS = (
 )
 
 
+def _page_size(results, *, require_all):
+    """Count every partition, accepting the upstream camelCase JSON renderer."""
+    size = 0
+    for group in _RESULT_GROUPS:
+        first, *rest = group.split("_")
+        camel = first + "".join(word.title() for word in rest)
+        keys = {group, camel} & results.keys()
+        if len(keys) > 1 or (require_all and not keys):
+            raise ValueError("Ambiguous or missing result group")
+        values = results[next(iter(keys))] if keys else []
+        if not isinstance(values, list) or not all(isinstance(v, dict) for v in values):
+            raise ValueError("Malformed result group")
+        size += len(values)
+    return size
+
+
 def _next_page(value, processed):
     """Never send deck contents to a server-selected host/path or query override."""
     if not isinstance(value, str) or not value:
@@ -94,6 +110,7 @@ def fetch_deck_combos(main_names: list[str], commander_names: list[str]) -> dict
 
     try:
         url, processed, expected_count = _API_URL, 0, None
+        page_limit = 1000
         included, seen_ids, visited = [], {}, set()
         started = time.monotonic()
         received = 0
@@ -157,16 +174,20 @@ def fetch_deck_combos(main_names: list[str], commander_names: list[str]) -> dict
                 raise ValueError("Missing included results")
             count = raw.get("count")
             continuation = raw.get("next")
-            if type(count) is not int or not 0 <= count <= _MAX_VARIANTS:
+            if count is not None and (type(count) is not int or not 0 <= count <= _MAX_VARIANTS):
                 raise ValueError("Invalid variant count")
-            if expected_count is not None and count != expected_count:
+            if _page > 0 and count != expected_count:
                 raise ValueError("Variant count changed during pagination")
             expected_count = count
-            for group in _RESULT_GROUPS:
-                values = results.get(group, [])
-                if not isinstance(values, list) or not all(isinstance(v, dict) for v in values):
-                    raise ValueError("Malformed result group")
-                processed += len(values)
+            size = _page_size(results, require_all=count is None)
+            # CustomPagination omits the expensive count query by default. In
+            # that mode a full page always has a continuation, including when
+            # the next page will be empty. Do not accept a truncated full page.
+            if count is None and (
+                size > page_limit or (continuation is None) != (size < page_limit)
+            ):
+                raise ValueError("Inconsistent uncounted pagination")
+            processed += size
             if processed > _MAX_VARIANTS:
                 raise ValueError("Variant budget exceeded")
             for variant in results["included"]:
@@ -183,6 +204,7 @@ def fetch_deck_combos(main_names: list[str], commander_names: list[str]) -> dict
                     raise ValueError("Incomplete variant collection")
                 break
             url = _next_page(continuation, processed)
+            page_limit = int(parse_qs(urlsplit(url).query)["limit"][0])
         else:
             raise ValueError("Page budget exceeded")
         data = {"included": included}

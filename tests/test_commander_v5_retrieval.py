@@ -361,3 +361,78 @@ def test_single_page_variant_requires_identity(monkeypatch, identity):
     )
     assert spellbook.fetch_deck_combos(["A"], ["B"]) is None
     assert not spellbook._CACHE
+
+
+def wire_page(items=(), near=(), next=None, count=None):
+    """Public CamelCaseJSONRenderer + CustomPagination wire contract."""
+    return {
+        "count": count,
+        "next": next,
+        "results": {
+            "identity": "C",
+            "included": list(items),
+            "includedByChangingCommanders": [],
+            "almostIncluded": list(near),
+            "almostIncludedByAddingColors": [],
+            "almostIncludedByChangingCommanders": [],
+            "almostIncludedByAddingColorsAndChangingCommanders": [],
+        },
+    }
+
+
+@pytest.mark.parametrize("count", [None, 1001])
+def test_wire_groups_and_uncounted_pagination(monkeypatch, count):
+    pages = iter(
+        [
+            wire_page(
+                near=[variant(str(i)) for i in range(1000)],
+                next="?limit=1000&offset=1000",
+                count=count,
+            ),
+            wire_page([variant("actual")], count=count),
+        ]
+    )
+    calls = []
+
+    def post(url, **kwargs):
+        calls.append(kwargs["json"])
+        return _response(next(pages))
+
+    monkeypatch.setattr(spellbook.requests, "post", post)
+    result = spellbook.fetch_deck_combos(["A"], ["B"])
+    assert [c["id"] for c in result["included"]] == ["actual"]
+    assert len(calls) == 2 and calls[0] == calls[1]
+
+
+def test_uncounted_valid_empty_is_cached(monkeypatch):
+    monkeypatch.setattr(spellbook.requests, "post", lambda *a, **k: _response(wire_page()))
+    assert spellbook.fetch_deck_combos(["A"], ["B"]) == {"included": []}
+    assert spellbook._CACHE
+
+
+@pytest.mark.parametrize(
+    "failure",
+    ["missing", "ambiguous", "malformed", "truncated", "early_next", "count_mode_changed"],
+)
+def test_uncounted_malformed_or_incomplete_pages_never_cache(monkeypatch, failure):
+    raw = wire_page()
+    if failure == "missing":
+        del raw["results"]["almostIncluded"]
+    elif failure == "ambiguous":
+        raw["results"]["almost_included"] = []
+    elif failure == "malformed":
+        raw["results"]["almostIncluded"] = None
+    elif failure == "truncated":
+        raw["results"]["almostIncluded"] = [variant("near")] * 1000
+    elif failure == "early_next":
+        raw["next"] = "?offset=1"
+    responses = [raw]
+    if failure == "count_mode_changed":
+        responses = [
+            wire_page(near=[variant("near")] * 1000, next="?offset=1000"),
+            wire_page(count=1000),
+        ]
+    pages = iter(responses)
+    monkeypatch.setattr(spellbook.requests, "post", lambda *a, **k: _response(next(pages)))
+    assert spellbook.fetch_deck_combos(["A"], ["B"]) is None
+    assert not spellbook._CACHE
