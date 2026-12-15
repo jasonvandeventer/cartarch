@@ -12,6 +12,7 @@ import json
 
 import app.legacy_tables  # noqa: F401 — registers the raw deck_bracket_* tables on Base.metadata
 from app import combo_refresh_service as crs
+from app.deck_composition import resolve_deck_composition
 from app.models import Card, Deck, DeckCombo, InventoryRow, StorageLocation, User
 
 _seq = itertools.count(1)
@@ -116,26 +117,28 @@ def test_fingerprint_changes_on_card_add_stable_otherwise(db):
     d = _deck(db, u.id)
     _add_card(db, u.id, d, "Sol Ring")
     rows = crs.resolved_deck_rows(db, d, u.id)
-    fp1 = crs.deck_combo_fingerprint(rows)
-    assert fp1 == crs.deck_combo_fingerprint(rows)  # stable
+    fp1 = crs.deck_combo_fingerprint(resolve_deck_composition(db, d, u.id, rows))
+    assert fp1 == crs.deck_combo_fingerprint(resolve_deck_composition(db, d, u.id, rows))  # stable
     _add_card(db, u.id, d, "Basalt Monolith")
     rows2 = crs.resolved_deck_rows(db, d, u.id)
-    assert crs.deck_combo_fingerprint(rows2) != fp1  # changed
+    assert (
+        crs.deck_combo_fingerprint(resolve_deck_composition(db, d, u.id, rows2)) != fp1
+    )  # changed
 
 
 def test_refresh_persists_combos_and_bracket(db, monkeypatch):
     _seed_bracket_rules(db)
     u = _user(db)
     d = _deck(db, u.id)
-    _add_card(db, u.id, d, "Kiki-Jiki, Mirror Breaker", role="commander")
-    _add_card(db, u.id, d, "Zealous Conscripts")
+    _add_card(db, u.id, d, "A", role="commander")
+    _add_card(db, u.id, d, "B")
     calls = []
     _patch_fetch(monkeypatch, FAKE_COMBOS, calls)
 
     assert crs.refresh_stale_deck_combos(db) == 1
     row = db.query(DeckCombo).filter(DeckCombo.deck_id == d.id).one()
     assert json.loads(row.payload) == FAKE_COMBOS
-    assert calls == [(["Zealous Conscripts"], ["Kiki-Jiki, Mirror Breaker"])]
+    assert calls == [(["B"], ["A"])]
     # Bracket estimate persisted alongside (combo signal restored).
     from sqlalchemy import text
 
@@ -212,6 +215,9 @@ def test_deck_combo_status_staleness(db, monkeypatch):
     st = crs.deck_combo_status(db, d.id, rows)
     assert st["combos"] is None and st["stale"] is True
     # Computed → fresh.
+    _add_card(db, u.id, d, "A")
+    _add_card(db, u.id, d, "B")
+    rows = crs.resolved_deck_rows(db, d, u.id)
     _patch_fetch(monkeypatch, FAKE_COMBOS)
     crs.refresh_stale_deck_combos(db)
     st = crs.deck_combo_status(db, d.id, crs.resolved_deck_rows(db, d, u.id))
@@ -224,7 +230,8 @@ def test_deck_combo_status_staleness(db, monkeypatch):
 
 def test_panels_fragment_renders_win_conditions(client, db, user, monkeypatch):
     d = _deck(db, user.id)
-    _add_card(db, user.id, d, "Kiki-Jiki, Mirror Breaker", role="commander")
+    _add_card(db, user.id, d, "A", role="commander")
+    _add_card(db, user.id, d, "B")
     db.commit()
     # Before the daemon has computed: panel hidden.
     r = client.get(f"/decks/{d.id}/panels")
@@ -238,7 +245,7 @@ def test_panels_fragment_renders_win_conditions(client, db, user, monkeypatch):
     assert "A + B" in r.text  # the combo's card names
     assert "deck changed" not in r.text  # fresh
     # Edit the deck → staleness chip appears (still renders the old combos).
-    _add_card(db, user.id, d, "Zealous Conscripts")
+    _add_card(db, user.id, d, "C")
     db.commit()
     r = client.get(f"/decks/{d.id}/panels")
     assert "combos-panel" in r.text and "deck changed" in r.text

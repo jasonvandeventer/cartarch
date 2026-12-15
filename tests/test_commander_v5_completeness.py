@@ -8,6 +8,7 @@ from app.brackets.evidence import classify_combos
 from app.brackets.intent import save_intent
 from app.brackets.shadow import prepare_evaluation, shadow_evaluate
 from app.combo_refresh_service import deck_combo_fingerprint
+from app.deck_composition import resolve_deck_composition
 from app.deck_service import resolved_deck_rows
 from app.models import Card, Deck, DeckCombo, DeckCommander, InventoryRow, StorageLocation
 
@@ -47,7 +48,7 @@ def assessed_deck(db, user):
     db.flush()
     cache = DeckCombo(
         deck_id=deck.id,
-        fingerprint=deck_combo_fingerprint(resolved_deck_rows(db, deck, user.id)),
+        fingerprint=deck_combo_fingerprint(resolve_deck_composition(db, deck, user.id)),
         payload='{"included": []}',
     )
     db.add(cache)
@@ -103,7 +104,9 @@ def test_cache_states(db, user, assessed_deck, payload, state):
     assert prepared["combo_state"] == state
     assert prepared["result"].complete == (state == "fresh")
     cache.fingerprint = "old"
-    assert prepare_evaluation(db, deck.id, user.id)["combo_state"] == "stale"
+    assert prepare_evaluation(db, deck.id, user.id)["combo_state"] == (
+        "stale" if state == "fresh" else "malformed"
+    )
     db.delete(cache)
     db.flush()
     prepared = prepare_evaluation(db, deck.id, user.id)
@@ -115,7 +118,7 @@ def test_cache_states(db, user, assessed_deck, payload, state):
     [
         (["Infinite mana"], True),
         (["Win the game"], True),
-        (["Each opponent loses the game"], True),
+        (["Each opponent loses the game"], False),
         (["Draw a card"], False),
         (["Near-infinite mana"], False),
         ([], False),
@@ -202,7 +205,7 @@ def test_mechanics_override_answers_but_conditions_do_not(
         )
     )
     db.flush()
-    cache.fingerprint = deck_combo_fingerprint(resolved_deck_rows(db, deck, user.id))
+    cache.fingerprint = deck_combo_fingerprint(resolve_deck_composition(db, deck, user.id))
     p = prepare_evaluation(db, deck.id, user.id)
     save_intent(
         db, deck.id, user.id, p["composition"], combo=False, extra_turns=False, land_denial=False
@@ -213,7 +216,7 @@ def test_mechanics_override_answers_but_conditions_do_not(
         assert conflict in {f.code for f in result.findings}
         assert not result.complete
     if name in ("Catastrophe", "Ral Zarek"):
-        assert not result.complete
+        assert result.complete  # Reviewed conditional effects plus explicit owner answers.
 
 
 def test_composition_counts_roles_printings_and_anchor(db, user, assessed_deck):
@@ -241,8 +244,7 @@ def test_composition_counts_roles_printings_and_anchor(db, user, assessed_deck):
     db.flush()
     anchored = prepare_evaluation(db, deck.id, user.id)
     assert anchored["composition"] == original["composition"]
-    assert not anchored["result"].complete
-    assert any("commander roles" in gap for gap in anchored["result"].limitations)
+    assert anchored["result"].complete
     land.role = "commander"
     assert prepare_evaluation(db, deck.id, user.id)["intent"] == {}
 
@@ -265,6 +267,7 @@ def test_preview_evidence_states(client, db, user, assessed_deck, monkeypatch):
     from pathlib import Path
 
     deck, cache = assessed_deck
+    deck.declared_bracket = 2
     db.commit()
     monkeypatch.setenv("COMMANDER_V5_SHADOW", "true")
     url = f"/decks/{deck.id}/bracket"
@@ -290,7 +293,7 @@ def test_preview_evidence_states(client, db, user, assessed_deck, monkeypatch):
     assert "Assessment incomplete." in incomplete.text
     assert "Your land-denial answer conflicts" in incomplete.text
     assert "Supported restriction floor: Bracket 5" in incomplete.text
-    assert "Combo evidence is stale." in incomplete.text
+    assert "Combo evidence is malformed." in incomplete.text
     directory = os.getenv("AUDIT_BROWSER_FIXTURES")
     if directory:
         Path(directory, "commander-complete.html").write_text(complete.text)

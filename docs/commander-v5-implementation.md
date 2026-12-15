@@ -12,7 +12,9 @@ Production publication requires explicit owner approval. No production tags or m
 - [x] Implement pure evaluator, resolved decklist, composition-scoped intent and independent freshness/retry.
 - [x] Define bounded evidence completeness, explicit limitations/conflicts, and conservative combo classification.
 - [x] Implement opt-in preview, owner controls, archival and deletion cleanup.
-- [ ] Expand interaction coverage beyond the explicitly supported subset.
+- [x] DEV-010.2: canonical composition, versioned cache retry/fairness, reviewed evidence and assessment dimensions.
+- [x] Add isolated read-only legacy/v5 comparison tooling with synthetic regression coverage.
+- [ ] Expand interaction coverage and run representative authorized development comparisons.
 - [ ] Integrate active UI/public/API surfaces and refresh/supersede the dated legality overlay.
 - [ ] Rehearse fresh installation, upgrade and v4 rollback on expanded schema.
 - [ ] Shadow comparison and development acceptance.
@@ -192,3 +194,162 @@ PATH="$PWD/.venv/bin:$PATH" .venv/bin/pre-commit run --all-files
 The all-files pre-commit suite passed (Ruff check, Ruff format, deptry), exit 0.
 Its initial sandbox attempt exited 3 because the existing cache lock was read-only;
 the outside-sandbox retry succeeded without bypassing any check.
+
+## DEV-010.2 — evidence reliability (engine 2.3.0, cache input contract 3)
+
+This section supersedes the engine 2.2.0 commander-role mismatch limitation above.
+V5 remains opt-in. No schema, deployment, publishing, or global activation change.
+
+### Canonical membership and cache reliability
+
+`resolve_deck_composition` is the input contract for shadow evaluation, Spellbook
+requests, cache fingerprints and freshness checks. Target-owned explicit commander
+roles take precedence over commander anchors; anchors support partners and shared
+commanders without borrowing the source deck's role. Anchors absent from membership
+remain identity evidence but are not invented as played cards. Untracked/retired
+lists provide no played membership. Quantities aggregate by name and target role,
+so printing/finish splits do not matter. Nonpositive quantities never contribute
+mechanical findings and prevent structural completeness. Quantity, commander identity, membership,
+pending/missing state and tracking state participate in the versioned fingerprint.
+The deck-list reader batches anchors to retain its constant-query regression budget.
+
+Contract 3 invalidates old incompatible cache inputs and old composition-scoped owner
+answers once. Saved declarations and previous evidence are retained. The memory cache
+also includes quantities and roles. Spellbook receives explicit quantities, and parsed
+results retain physical card requirements and whether additional templates are required.
+Two names requiring three physical cards do not become an unconditional two-card line.
+
+A valid empty `included` array is evidence; missing objects/lists, invalid entries,
+invalid quantity maps, inconsistent matching-fingerprint membership, and invalid JSON
+are not. Validation happens before persistence and on cache reads. Malformed matching
+fingerprints retry. Failure preserves the previous payload, fingerprint and timestamp.
+Attempts, including failures, are bounded; a rotating process-local cursor advances
+past failures so subsequent decks are visited. Cursor state resets on process restart.
+The existing idle retry interval still applies when a batch has no successful refresh.
+
+### Reviewed sources and bounded interaction coverage
+
+Revisited the [official December 14 update](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026):
+intent and incidental interactions remain distinct; flat extra turns and planned
+recurrence differ from conditional effects. No threshold/dataset correction was needed.
+
+Audited all 1,360 public Spellbook feature records through the paginated
+[features API](https://backend.commanderspellbook.com/features/?limit=100), following
+`next` until null. Reviewed its [feature model](https://github.com/SpaceCowMedia/commander-spellbook-backend/blob/838b71bbd9a008d05ac3c72c598ce8d3d226ba43/backend/spellbook/models/feature.py)
+and [matching response](https://github.com/SpaceCowMedia/commander-spellbook-backend/blob/838b71bbd9a008d05ac3c72c598ce8d3d226ba43/backend/spellbook/views/find_my_combos.py)
+at commit `838b71bbd9a008d05ac3c72c598ce8d3d226ba43`. The feature statuses distinguish
+utility/helper/contextual/standalone roles; they do not themselves establish infinity
+or a deterministic win. The source matcher uses card quantities and commander requirements.
+Initial guessed upstream paths returned 404; the repository tree resolved the correct paths.
+
+`app/data/commander/evidence-2026-12-14.json` records 13 reviewed outcome labels and
+16 Oracle card snapshots, including IDs, exact text and source URLs. The complete
+feature-download digest is recorded there. Reproduce the card review with Scryfall's
+`GET /cards/named?exact=<name>` for each recorded name, comparing `oracle_id`,
+`oracle_text` and `type_line`; no such requests run on application read paths.
+
+| Reviewed evidence | Interpretation |
+| --- | --- |
+| Specific infinite mana/draw/damage/turn labels | Infinite candidates, still subject to prerequisites and owner intent |
+| Win the game | Winning candidate; prerequisites still apply |
+| Future-turn/upkeep wins | Conditional, not immediate deterministic wins |
+| Near-infinite output and finite mass reanimation | Finite context, not automatically prohibited |
+| Draw the game or unreviewed labels | Unknown mechanism; never infer infinity from the label |
+| Time Warp / Time Stretch / Savor the Moment / Temporal Mastery | Flat effects; multiple copies/effects and multiple-turn grants retain mechanical floors |
+| Walk the Aeons / Nexus of Fate | Flat effect plus possible recurrence; repetition requires context/resources |
+| Ral Zarek / Expropriate | Conditional effects; no automatic multiple-turn intent |
+| Eternal Witness / Archaeomancer / Regrowth | Reviewed recurrence candidates; combined with extra turns, coverage remains partial |
+| Armageddon / Decree of Annihilation / Sunder | Confirmed denial, regardless of a contradictory owner answer |
+| Catastrophe / Winter Orb | Modal/conditional denial context, requiring intended-use context |
+
+Exact reviewed labels replace broad infinite-prefix classification. The historical
+`Infinite mana` label remains an explicit compatibility candidate. Other unreviewed
+labels remain unknown, including plausible winning phrases absent from the reviewed
+vocabulary. This corpus is selected for specific mechanical distinctions, not an
+allowlist declaring arbitrary cards universally safe. Ordinary cards require no
+manual card-by-card classification. Broad Oracle matches remain candidates only.
+
+### Assessment dimensions and comparison
+
+The preview now exposes six dimensions independently: mechanical findings, owner
+intent, combo evidence, interaction coverage, declared-bracket conflict, and the
+separate status of format legality. Reviewed interaction coverage can coexist with
+missing cache evidence. A partial assessment can still establish a supported minimum
+and known declaration conflict. No-known-conflict never means fully compatible;
+untracked contents have unavailable mechanics and unknown declaration compatibility.
+The legacy boolean remains a bounded summary, not comprehensive verification.
+
+`app/brackets/comparison.py` reads the saved legacy assessment and current v5 inputs
+without persisting either. `scripts/compare_commander_v5.py` exposes it as JSON:
+
+```sh
+# Load DATABASE_URL from the isolated local configuration without printing it.
+# Select only synthetic or explicitly owner-authorized imported development lists.
+.venv/bin/python scripts/compare_commander_v5.py --user-id USER_ID --deck-id DECK_ID
+```
+
+The CLI accepts only PostgreSQL `cartarch_dev` or `cartarch_test` at
+`127.0.0.1:55432`, rejects connection query overrides, requires explicit deck/owner
+selection, disables autoflush and opens a database-enforced read-only transaction.
+It reports previous assessment, new minimum, current legacy/v5 Game Changer differences,
+mechanical and combo findings, intent conflicts, limitations and reasons for changes.
+Historical legacy card names can be truncated, so GC differences explicitly compare
+current active legacy membership, not a fabricated historical reconstruction.
+The PostgreSQL integration test actually executes the CLI against a synthetic deck.
+
+### Remaining limits
+
+- Broader interaction coverage and prerequisites remain incomplete; reviewed individual
+  effects do not prove all cross-card interactions. Conditional effects stay contextual.
+- Freshness means matching local inputs, not recent upstream data. Responses advertising
+  another page are rejected rather than persisted partially; pagination beyond the
+  upstream default 1,000 variants remains follow-up work. Old useful evidence survives.
+- The worker's attempt budget is bounded, but traversal still loads the deck list;
+  large-scale batching/performance measurement remains development acceptance work.
+- Nine-table pre-existing schema drift remains recorded separately and unchanged.
+  No migration rehearsal, actual v4-binary rollback, production access or activation
+  was performed in this batch.
+- Next: finish paginated evidence retrieval and evaluate a representative authorized
+  development comparison corpus before proposing broader coverage or activation.
+
+### DEV-010.2 development checkpoint
+
+Starting commit: `c8c8656aa0982fbc9175732cf48a131e5dff30e1`.
+Implementation diff identity (`git diff --cached --binary -- app tests scripts`,
+SHA-256): `cd2fac309dc49bacda032f3e446a4aabf209e3c1bf3b1a40eeb31738eca03c00`.
+This excludes the checkpoint document to avoid a self-referential hash.
+
+Actual validation on Python 3.12.13 with the same isolated wrapper documented above:
+
+- Ruff 0.15.15: `.venv/bin/ruff check .` and `.venv/bin/ruff format --check .`,
+  both exit 0; 372 Python files already formatted.
+- Targeted SQLite: 89 passed, 1 skipped, exit 0.
+- Full SQLite: 2257 passed, 5 skipped, exit 0 (74.41 seconds).
+- Targeted PostgreSQL: 99 passed, exit 0, including the actual read-only CLI on a
+  synthetic deck. All PostgreSQL runs targeted only `cartarch_test` on `127.0.0.1:55432`.
+- Full PostgreSQL: 2261 passed, 1 skipped, exit 0 (633.35 seconds).
+- Browser suite: exit 0 in Chromium and Firefox; 24 preview checks per engine
+  at 390/1400px, plus all existing browser checks and 9 Python fixture tests.
+- Added 40 pytest cases (one PostgreSQL-only CLI case) and 12 additional browser
+  assertions for separate dimensions and known conflicts (48 preview checks total).
+- Pre-commit all-files: exit 0 (Ruff lint/format and deptry). Hook configuration
+  remains `.githooks`; no bypass or weakening. Complete diff reviewed for ownership,
+  validation, transaction behavior, no read-path network calls, and scope boundaries.
+
+Exact final test commands:
+
+```sh
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest -q tests/test_commander_v5_reliability.py tests/test_commander_v5_completeness.py tests/test_combo_refresh.py tests/test_gc_sync.py tests/test_list_decks_golden.py --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest -q tests/test_commander_v5_reliability.py tests/test_commander_v5_completeness.py tests/test_commander_v5_refresh.py tests/test_commander_v5_shadow.py tests/test_commander_v5_repository.py tests/test_combo_refresh.py tests/test_gc_sync.py tests/test_list_decks_golden.py --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite npm run test:browser
+PATH="$PWD/.venv/bin:$PATH" .venv/bin/pre-commit run --all-files
+```
+
+Intermediate validation: the first targeted run exited 1 on eight old expectations
+for malformed/stale precedence and newly reviewed conditional effects. Those fixtures
+were updated to the explicit new contract. A Ruff pass caught a missing test import,
+which was fixed. Two in-progress full PostgreSQL runs were interrupted (exit 130)
+to incorporate review findings: independent coverage/null metadata handling, then
+zero-quantity mechanical evidence. These interrupted runs are not counted as passes.

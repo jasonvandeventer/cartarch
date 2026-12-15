@@ -1328,18 +1328,18 @@ def compute_deck_health(rows: list) -> dict:
     }
 
 
-def compute_deck_combos(all_rows: list) -> dict | None:
-    """Fetch win conditions from CommanderSpellbook for this deck.
-
-    #103 Phase A — ``None`` means the fetch FAILED (retry later); an empty deck
-    short-circuits to a genuine empty result without touching the network."""
+def compute_deck_combos(composition) -> dict | None:
+    """Fetch only canonical, tracked membership. Failure preserves cached evidence."""
     from app.spellbook import fetch_deck_combos
 
-    commander_names = [r.card.name for r in all_rows if r.card and r.role == "commander"]
-    main_names = [r.card.name for r in all_rows if r.card and r.role != "commander"]
-    if not main_names and not commander_names:
+    if not composition.tracked:
+        return None
+    commanders, main = [], []
+    for name, role, quantity in composition.played:
+        (commanders if role == "commander" else main).extend([name] * quantity)
+    if not main and not commanders:
         return {"included": []}
-    return fetch_deck_combos(main_names, commander_names)
+    return fetch_deck_combos(main, commanders)
 
 
 _CARE_ABOUT_PATTERNS = [
@@ -2275,7 +2275,9 @@ def list_decks(session: Session, user_id: int) -> list[Deck]:
     # imports from this module, so top-level would cycle.
     from app.bracket_v2_service import gc_list_version
     from app.combo_refresh_service import deck_combo_fingerprint
-    from app.models import DeckCombo
+    from app.deck_composition import resolve_deck_composition
+    from app.models import DeckCombo, DeckCommander
+    from app.spellbook import parse_cached_combos
 
     _deck_ids = [d.id for d in decks]
     _est_map: dict[int, dict] = {}
@@ -2297,7 +2299,17 @@ def list_decks(session: Session, user_id: int) -> list[Deck]:
         _fp_map = {
             dc.deck_id: dc.fingerprint
             for dc in session.query(DeckCombo).filter(DeckCombo.deck_id.in_(_deck_ids))
+            if parse_cached_combos(dc.payload) is not None
         }
+
+    _anchors: dict[int, list[str]] = {}
+    if _deck_ids:
+        for deck_id, name in (
+            session.query(DeckCommander.deck_id, Card.name)
+            .join(Card, Card.id == DeckCommander.card_id)
+            .filter(DeckCommander.deck_id.in_(_deck_ids))
+        ):
+            _anchors.setdefault(deck_id, []).append(name)
 
     # #103 Phase C — the N+1 fix (pinned by tests/test_list_decks_golden.py).
     # The old loop ran 3-4 queries PER DECK (count / commanders / all-rows /
@@ -2373,7 +2385,12 @@ def list_decks(session: Session, user_id: int) -> list[Deck]:
         _fp = _fp_map.get(deck.id)
         deck.bracket_stale = (
             _fp is None
-            or _fp != deck_combo_fingerprint(_analytics_rows)
+            or _fp
+            != deck_combo_fingerprint(
+                resolve_deck_composition(
+                    session, deck, user_id, _analytics_rows, anchors=_anchors.get(deck.id, [])
+                )
+            )
             or bool(_est and _est.get("rules_version") != _gc_ver)
         )
 

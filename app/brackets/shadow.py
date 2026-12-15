@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-from collections import Counter
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,14 +10,16 @@ from app.brackets.evaluator import ENGINE_VERSION, evaluate, load_ruleset
 from app.brackets.evidence import (
     classify_combos,
     collect_candidates,
+    combo_outcomes,
+    reviewed_evidence,
     strong_evidence,
     unsupported_cards,
 )
 from app.brackets.intent import load_intent
 from app.brackets.repository import append_evaluation, latest_evaluation
 from app.combo_refresh_service import deck_combo_status
-from app.deck_service import COMMANDER_DECK_SIZE, resolved_deck_rows
-from app.game_service import deck_commander_cards
+from app.deck_composition import resolve_deck_composition
+from app.deck_service import COMMANDER_DECK_SIZE
 from app.models import Deck
 
 
@@ -45,18 +46,13 @@ def prepare_evaluation(
         raise LookupError("Deck not found")
     if deck.retired_at is not None:
         return None
-    tracked = bool(deck.contents_tracked and deck.storage_location_id is not None)
-    rows = resolved_deck_rows(session, deck, user_id) if tracked else []
-    names = sorted({row.card.name for row in rows if row.card})
-    commanders = sorted({c.name for c in deck_commander_cards(session, deck, limit=100)})
-    quantities = Counter()
-    for row in rows:
-        if row.card:
-            role = "commander" if row.card.name in commanders else "main"
-            quantities[(row.card.name, role)] += row.quantity or 0
-    played = sorted((name, role, quantity) for (name, role), quantity in quantities.items())
-    composition = _digest({"played": played, "commanders": commanders, "tracked": tracked})
-    status = deck_combo_status(session, deck.id, rows) if tracked else None
+    canonical = resolve_deck_composition(session, deck, user_id)
+    tracked, rows, commanders = canonical.tracked, canonical.rows, canonical.commanders
+    names = sorted({row.card.name for row in rows if row.card and (row.quantity or 0) > 0})
+    played = canonical.played
+    quantities = {(name, role): quantity for name, role, quantity in played}
+    composition = canonical.fingerprint
+    status = deck_combo_status(session, deck.id, composition=canonical) if tracked else None
     combo_state = status["state"] if status else "missing"
     payload = status["combos"] if status and combo_state == "fresh" else None
     candidates, contextual = [], []
@@ -74,16 +70,14 @@ def prepare_evaluation(
     )
     if not contents_complete:
         gaps.append("Contents need 100 resolved cards, a present commander, and no pending rows.")
-    cache_commanders = sorted({r.card.name for r in rows if r.card and r.role == "commander"})
-    if cache_commanders != commanders:
-        gaps.append("Combo cache commander roles differ from the resolved commander identity.")
     if combo_state != "fresh":
         gaps.append(f"Combo evidence is {combo_state}.")
     if contextual:
         gaps.append(
             "Two-card interactions have finite or unknown outcomes; manual review is needed."
         )
-    unsupported = unsupported_cards(rows)
+    evidence_rows = [row for row in rows if row.card and (row.quantity or 0) > 0]
+    unsupported = unsupported_cards(evidence_rows)
     if unsupported:
         gaps.append("Some card interactions are outside supported evidence coverage.")
     intent = load_intent(session, deck.id, user_id, composition)
@@ -91,10 +85,17 @@ def prepare_evaluation(
         combo_intent = intent.get("combo")
     if extra_turn_intent is None:
         extra_turn_intent = intent.get("extra_turns")
-    turns, denial = collect_candidates(rows)
-    flat_turns, confirmed_denial = strong_evidence(rows)
-    turns = sorted(set(turns + flat_turns))
-    denial = sorted(set(denial + confirmed_denial))
+    reviewed = reviewed_evidence(evidence_rows)
+    turns, denial = collect_candidates(evidence_rows)
+    flat_turns, confirmed_denial = strong_evidence(evidence_rows)
+    flat_turns = sorted(set(flat_turns + reviewed["flat_turn"]))
+    confirmed_denial = sorted(set(confirmed_denial + reviewed["confirmed_denial"]))
+    turns = sorted(set(turns + flat_turns + reviewed["conditional_turn"]))
+    denial = sorted(set(denial + confirmed_denial + reviewed["contextual_denial"]))
+    if turns and reviewed["recursion"]:
+        gaps.append(
+            "Extra-turn recurrence is possible; its dependencies are not comprehensively verified."
+        )
     flat_count = sum(quantity for (name, _), quantity in quantities.items() if name in flat_turns)
     mechanical_turns = flat_turns if flat_count > 1 or "Time Stretch" in flat_turns else []
     result = evaluate(
@@ -129,7 +130,54 @@ def prepare_evaluation(
             "land_denial_intent": intent.get("land_denial"),
         }
     )
+    conflicts = [f for f in result.findings if f.code.endswith("_conflict")]
+    owner_answers = (combo_intent, extra_turn_intent, intent.get("land_denial"))
+    dimensions = {
+        "mechanical_restrictions": "known findings"
+        if any(
+            f.floor
+            and f.code
+            in {
+                "game_changers",
+                "permanent_fast_mana",
+                "mass_land_denial",
+                "multiple_extra_turn_effects",
+            }
+            for f in result.findings
+        )
+        else "none detected"
+        if tracked
+        else "unavailable",
+        "owner_intent": "conflicting"
+        if conflicts
+        else "unknown"
+        if None in owner_answers
+        else "reviewed",
+        "combo_evidence": combo_state,
+        "interaction_coverage": "unavailable"
+        if not tracked
+        else (
+            "partial"
+            if unsupported or contextual or (turns and reviewed["recursion"])
+            else "bounded reviewed coverage"
+        ),
+        "declared_bracket": "undeclared"
+        if not deck.declared_bracket
+        else (
+            "known conflict"
+            if result.floor and deck.declared_bracket < result.floor
+            else "no known conflict"
+            if result.floor is not None
+            else "unknown"
+        ),
+        "format_legality": "separate; not assessed by brackets",
+    }
     return {
+        "dimensions": dimensions,
+        "reviewed_evidence": reviewed,
+        "combo_outcomes": combo_outcomes(payload, {name.casefold() for name in names})
+        if combo_state == "fresh"
+        else {},
         "result": result,
         "fingerprint": fingerprint,
         "composition": composition,

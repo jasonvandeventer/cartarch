@@ -1,6 +1,16 @@
 """Conservative local evidence extraction; candidates are not intent."""
 
+import json
 import re
+from functools import lru_cache
+from pathlib import Path
+
+
+@lru_cache(maxsize=1)
+def load_evidence() -> dict:
+    path = Path(__file__).resolve().parents[1] / "data" / "commander" / "evidence-2026-12-14.json"
+    return json.loads(path.read_text())
+
 
 _EXTRA = re.compile(r"\btakes? (?:an|one|two|three|four) extra turns?\b", re.I)
 _DENIAL = re.compile(
@@ -97,13 +107,14 @@ _BASIC_LANDS = frozenset(
 def unsupported_cards(rows: list) -> list[str]:
     """Positive coverage only: no regex match is never evidence of absence."""
     unsupported = set()
+    reviewed = {c["name"].casefold() for c in load_evidence()["cards"]}
     for row in rows:
         card = row.card
         if not card:
             continue
         name = card.name.casefold()
         vanilla = "Creature" in (card.type_line or "") and card.oracle_text == ""
-        if name not in _BASIC_LANDS | _SUPPORTED_EFFECTS and not vanilla:
+        if name not in _BASIC_LANDS | _SUPPORTED_EFFECTS | reviewed and not vanilla:
             unsupported.add(card.name)
     return sorted(unsupported)
 
@@ -139,12 +150,54 @@ def classify_combos(payload: object, names: set[str]) -> tuple[str, list[str], l
         if len(pieces) != 2:
             continue
         label = " + ".join(sorted(pieces))
-        if outcomes and any(
-            o.casefold().startswith("infinite ")
-            or o.casefold() in {"win the game", "each opponent loses the game"}
-            for o in outcomes
-        ):
+        groups = combo_outcomes({"included": [combo]}, names)
+        if groups["infinite"] or groups["winning"]:
             candidates.add(label)
         else:
             contextual.add(label)
     return "fresh", sorted(candidates), sorted(contextual)
+
+
+def reviewed_evidence(rows: list) -> dict[str, list[str]]:
+    """Reviewed Oracle effects are separate from cross-card intent and coverage."""
+    categories = {
+        key: []
+        for key in (
+            "flat_turn",
+            "multiple_turns",
+            "conditional_turn",
+            "recursion",
+            "confirmed_denial",
+            "contextual_denial",
+        )
+    }
+    names = {r.card.name.casefold() for r in rows if r.card}
+    for card in load_evidence()["cards"]:
+        if card["name"].casefold() in names:
+            for key in card["evidence"]:
+                categories[key].append(card["name"])
+    return categories
+
+
+def combo_outcomes(payload: object, names: set[str]) -> dict[str, list[str]]:
+    """Classify only reviewed vocabulary; unknown labels remain unknown."""
+    groups = {key: [] for key in ("infinite", "winning", "finite", "conditional", "unknown")}
+    if not isinstance(payload, dict):
+        return groups
+    vocabulary = {f["name"].casefold(): f["classification"] for f in load_evidence()["outcomes"]}
+    for combo in payload.get("included", []):
+        pieces = combo["card_names"]
+        if len(pieces) != 2 or not {p.casefold() for p in pieces} <= names:
+            continue
+        label = " + ".join(sorted(pieces))
+        quantities = combo.get("card_quantities") or {p: 1 for p in pieces}
+        if sum(quantities.values()) != 2 or combo.get("requires_templates"):
+            groups["conditional"].append(label)
+            continue
+        kinds = {vocabulary.get(o.casefold(), "unknown") for o in combo.get("results") or []}
+        # Generic 'Infinite mana' is a legacy label; new vocabulary uses specific mana types.
+        if any(o.casefold() == "infinite mana" for o in combo.get("results") or []):
+            kinds.add("infinite")
+        for kind in kinds or {"unknown"}:
+            groups[kind].append(label)
+    return {key: sorted(set(value)) for key, value in groups.items()}

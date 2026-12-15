@@ -32,6 +32,13 @@
     <section class="panel bracket-v2-panel" id="commander-preview">
       <h3 class="panel-title">December 2026 bracket preview</h3>
       <p class="muted">Experimental assessment, not the active bracket. Brackets describe matchmaking expectations, not format legality.</p>
+      <table aria-label="Assessment dimensions">
+        <thead><tr><th scope="col">Assessment dimension</th><th scope="col">Evidence state</th></tr></thead>
+        <tbody>{% for dimension, state in p.dimensions.items() %}
+          <tr><th scope="row">{{ dimension|replace("_", " ")|capitalize }}</th><td>{{ state|capitalize }}</td></tr>
+        {% endfor %}</tbody>
+      </table>
+      <p>These states are independent. A partial assessment can identify a known declaration conflict; no known conflict does not certify compatibility or format legality.</p>
       {% if p.result.floor is not none %}
         <p><strong>Supported restriction floor: Bracket {{ p.result.floor }} · {{ p.tiers[p.result.floor - 1].name }}</strong></p>
         {% if deck.declared_bracket and deck.declared_bracket < p.result.floor %}
@@ -56,6 +63,15 @@
         {% endif %}
         {% if p.combo_candidates %}
           <p>Infinite or game-winning two-card candidates: {{ p.combo_candidates|join("; ") }}</p>
+        {% endif %}
+        {% for kind, combos in p.combo_outcomes.items() if combos %}
+          <p>{{ kind|capitalize }} outcomes: {{ combos|join("; ") }}. Prerequisites still apply.</p>
+        {% endfor %}
+        {% if p.reviewed_evidence.recursion %}
+          <p>Reviewed recurrence effects: {{ p.reviewed_evidence.recursion|join(", ") }}. With extra turns, these need context about the intended use and available resources.</p>
+        {% endif %}
+        {% if p.reviewed_evidence.conditional_turn %}
+          <p>Conditional extra-turn effects: {{ p.reviewed_evidence.conditional_turn|join(", ") }}. These do not automatically establish intent to take multiple turns.</p>
         {% endif %}
         {% if p.contextual_combos %}
           <p>Finite or unclassified two-card interactions (review needed): {{ p.contextual_combos|join("; ") }}</p>
@@ -95,7 +111,8 @@
         <ul>{% for limitation in p.result.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul>
       {% endif %}
       {% if p.unsupported_cards %}
-        <details><summary>Cards outside supported interaction coverage ({{ p.unsupported_cards|length }})</summary>
+        <details><summary>Cards outside bounded interaction coverage ({{ p.unsupported_cards|length }})</summary>
+          <p>No card-by-card classification is required. Ordinary cards may be outside this limited interaction review; this is a coverage limitation, not a restriction finding.</p>
           <p>{{ p.unsupported_cards|join(", ") }}</p>
         </details>
       {% endif %}

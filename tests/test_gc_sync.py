@@ -204,7 +204,9 @@ def test_list_update_refloors_via_daemon_without_network(db, monkeypatch):
     db.add(
         DeckCombo(
             deck_id=deck.id,
-            fingerprint=crs.deck_combo_fingerprint(rows),
+            fingerprint=crs.deck_combo_fingerprint(
+                crs.resolve_deck_composition(db, deck, deck.user_id, rows)
+            ),
             payload='{"included": []}',
         )
     )

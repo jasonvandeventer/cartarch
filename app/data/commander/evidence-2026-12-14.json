@@ -1,0 +1,264 @@
+{
+  "reviewed_on": "2026-12-14",
+  "feature_source": "https://backend.commanderspellbook.com/features/",
+  "feature_snapshot_sha256": "56c6cfa59883f46f3c9a554d3c06bb44826fe3b24bac04938c3a5a4b9f007d37",
+  "upstream_commit": "838b71bbd9a008d05ac3c72c598ce8d3d226ba43",
+  "cards": [
+    {
+      "name": "Time Warp",
+      "oracle_id": "dbd6a94b-62ff-4a10-9d52-bdd90b26e425",
+      "oracle_text": "Target player takes an extra turn after this one.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/msc/788/time-warp?utm_source=api",
+      "evidence": [
+        "flat_turn"
+      ]
+    },
+    {
+      "name": "Time Stretch",
+      "oracle_id": "72e56963-a9dd-44dc-a4d3-992b4d89dd28",
+      "oracle_text": "Target player takes two extra turns after this one.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/dmr/69/time-stretch?utm_source=api",
+      "evidence": [
+        "multiple_turns",
+        "flat_turn"
+      ]
+    },
+    {
+      "name": "Walk the Aeons",
+      "oracle_id": "0ec36301-6282-49d4-85ea-6a46708e2f60",
+      "oracle_text": "Buyback\u2014Sacrifice three Islands. (You may sacrifice three Islands in addition to any other costs as you cast this spell. If you do, put this card into your hand as it resolves.)\nTarget player takes an extra turn after this one.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/tsr/98/walk-the-aeons?utm_source=api",
+      "evidence": [
+        "flat_turn",
+        "recursion"
+      ]
+    },
+    {
+      "name": "Nexus of Fate",
+      "oracle_id": "6c1d22d4-f28e-4041-a9b6-1575e8929b61",
+      "oracle_text": "Take an extra turn after this one.\nIf Nexus of Fate would be put into a graveyard from anywhere, reveal Nexus of Fate and shuffle it into its owner's library instead.",
+      "type_line": "Instant",
+      "scryfall_uri": "https://scryfall.com/card/plst/M19-306/nexus-of-fate?utm_source=api",
+      "evidence": [
+        "flat_turn",
+        "recursion"
+      ]
+    },
+    {
+      "name": "Ral Zarek",
+      "oracle_id": "75ed6946-e7b1-4bf8-a05c-62a2ba5a6c79",
+      "oracle_text": "+1: Tap target permanent, then untap another target permanent.\n\u22122: Ral Zarek deals 3 damage to any target.\n\u22127: Flip five coins. Take an extra turn after this one for each coin that comes up heads.",
+      "type_line": "Legendary Planeswalker \u2014 Ral",
+      "scryfall_uri": "https://scryfall.com/card/rvr/216/ral-zarek?utm_source=api",
+      "evidence": [
+        "conditional_turn"
+      ]
+    },
+    {
+      "name": "Temporal Mastery",
+      "oracle_id": "5c58b8e6-c572-461e-893e-a8c05f20ba17",
+      "oracle_text": "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/inr/90/temporal-mastery?utm_source=api",
+      "evidence": [
+        "flat_turn"
+      ]
+    },
+    {
+      "name": "Savor the Moment",
+      "oracle_id": "d5b9b75d-4bf0-4328-9bb3-7b260a0c46af",
+      "oracle_text": "Take an extra turn after this one. Skip the untap step of that turn.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/shm/50/savor-the-moment?utm_source=api",
+      "evidence": [
+        "flat_turn"
+      ]
+    },
+    {
+      "name": "Expropriate",
+      "oracle_id": "a69265b2-0e37-4d86-866e-e4a923233b4d",
+      "oracle_text": "Council's dilemma \u2014 Starting with you, each player votes for time or money. For each time vote, take an extra turn after this one. For each money vote, choose a permanent owned by the voter and gain control of it. Exile Expropriate.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/cn2/30/expropriate?utm_source=api",
+      "evidence": [
+        "conditional_turn"
+      ]
+    },
+    {
+      "name": "Armageddon",
+      "oracle_id": "c9ed8b01-959a-47d6-891e-0abbdccf6e4f",
+      "oracle_text": "Destroy all lands.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/a25/5/armageddon?utm_source=api",
+      "evidence": [
+        "confirmed_denial"
+      ]
+    },
+    {
+      "name": "Catastrophe",
+      "oracle_id": "ed68160e-5e3d-44f2-ac7a-3749fda10119",
+      "oracle_text": "Destroy all lands or all creatures. Creatures destroyed this way can't be regenerated.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/usg/6/catastrophe?utm_source=api",
+      "evidence": [
+        "contextual_denial"
+      ]
+    },
+    {
+      "name": "Decree of Annihilation",
+      "oracle_id": "6679b462-3c90-418c-8727-acd1a61d988b",
+      "oracle_text": "Exile all artifacts, creatures, and lands from the battlefield, all cards from all graveyards, and all cards from all hands.\nCycling {5}{R}{R} ({5}{R}{R}, Discard this card: Draw a card.)\nWhen you cycle this card, destroy all lands.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/scg/85/decree-of-annihilation?utm_source=api",
+      "evidence": [
+        "confirmed_denial"
+      ]
+    },
+    {
+      "name": "Winter Orb",
+      "oracle_id": "1dcbd583-3388-4b34-a7cd-131648aa6abd",
+      "oracle_text": "As long as this artifact is untapped, players can't untap more than one land during their untap steps.",
+      "type_line": "Artifact",
+      "scryfall_uri": "https://scryfall.com/card/ema/234/winter-orb?utm_source=api",
+      "evidence": [
+        "contextual_denial"
+      ]
+    },
+    {
+      "name": "Sunder",
+      "oracle_id": "fddc93a2-912e-402a-9d0e-34f778e659ea",
+      "oracle_text": "Return all lands to their owners' hands.",
+      "type_line": "Instant",
+      "scryfall_uri": "https://scryfall.com/card/usg/101/sunder?utm_source=api",
+      "evidence": [
+        "confirmed_denial"
+      ]
+    },
+    {
+      "name": "Eternal Witness",
+      "oracle_id": "30b24e8e-3b0e-4d8e-90f3-f66eb7c1858c",
+      "oracle_text": "When this creature enters, you may return target card from your graveyard to your hand.",
+      "type_line": "Creature \u2014 Human Shaman",
+      "scryfall_uri": "https://scryfall.com/card/cmm/286/eternal-witness?utm_source=api",
+      "evidence": [
+        "recursion"
+      ]
+    },
+    {
+      "name": "Archaeomancer",
+      "oracle_id": "a91a3266-cadd-47a0-9b20-160307f14c07",
+      "oracle_text": "When this creature enters, return target instant or sorcery card from your graveyard to your hand.",
+      "type_line": "Creature \u2014 Human Wizard",
+      "scryfall_uri": "https://scryfall.com/card/j25/285/archaeomancer?utm_source=api",
+      "evidence": [
+        "recursion"
+      ]
+    },
+    {
+      "name": "Regrowth",
+      "oracle_id": "e6e4a8bd-5c40-4654-8de1-0da9afed90fd",
+      "oracle_text": "Return target card from your graveyard to your hand.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/mh1/175/regrowth?utm_source=api",
+      "evidence": [
+        "recursion"
+      ]
+    }
+  ],
+  "outcomes": [
+    {
+      "id": 22,
+      "name": "Draw the game",
+      "uncountable": true,
+      "status": "S",
+      "classification": "unknown"
+    },
+    {
+      "id": 24,
+      "name": "Infinite card draw",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 5,
+      "name": "Infinite colored mana",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 11,
+      "name": "Infinite colorless mana",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 205,
+      "name": "Infinite combat damage",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 13,
+      "name": "Infinite damage",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 42,
+      "name": "Infinite turns",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 292,
+      "name": "Near-infinite card draw",
+      "uncountable": true,
+      "status": "S",
+      "classification": "finite"
+    },
+    {
+      "id": 1,
+      "name": "Near-infinite damage",
+      "uncountable": true,
+      "status": "S",
+      "classification": "finite"
+    },
+    {
+      "id": 161,
+      "name": "Return all creature cards from all graveyards to the battlefield under your control",
+      "uncountable": true,
+      "status": "C",
+      "classification": "finite"
+    },
+    {
+      "id": 2,
+      "name": "Win the game",
+      "uncountable": true,
+      "status": "S",
+      "classification": "winning"
+    },
+    {
+      "id": 76,
+      "name": "Win the game at the beginning of your next upkeep",
+      "uncountable": true,
+      "status": "S",
+      "classification": "conditional"
+    },
+    {
+      "id": 2961,
+      "name": "Win the game during your next turn",
+      "uncountable": true,
+      "status": "S",
+      "classification": "conditional"
+    }
+  ]
+}

@@ -7,7 +7,8 @@ from sqlalchemy import func, select
 
 from app.brackets.shadow import shadow_evaluate
 from app.combo_refresh_service import deck_combo_fingerprint
-from app.deck_service import create_variant_group, resolved_deck_rows, share_card_to_deck
+from app.deck_composition import resolve_deck_composition
+from app.deck_service import create_variant_group, share_card_to_deck
 from app.legacy_tables import commander_evaluations, deck_bracket_estimates
 from app.models import Card, Deck, DeckCombo, InventoryRow, StorageLocation
 
@@ -68,7 +69,7 @@ def test_fresh_combo_evidence_and_changed_input(db, user):
     assert shadow_evaluate(db, deck.id, user.id)["id"] == first["id"]
     combo = DeckCombo(
         deck_id=deck.id,
-        fingerprint=deck_combo_fingerprint(resolved_deck_rows(db, deck, user.id)),
+        fingerprint=deck_combo_fingerprint(resolve_deck_composition(db, deck, user.id)),
         payload=json.dumps(
             {"included": [{"card_names": ["A", "B"], "results": ["Infinite mana"]}]}
         ),
