@@ -56,7 +56,27 @@ def test_synthetic_comparison(db, case):
     payload = {"included": []}
     if case.get("outcome"):
         payload["included"] = [
-            {"id": "synthetic", "card_names": case["cards"], "results": [case["outcome"]]}
+            {
+                "id": "synthetic",
+                "card_names": case["cards"],
+                "results": [case["outcome"]],
+                # These synthetic scenarios stipulate all pieces on the
+                # battlefield with no additional setup. Missing setup metadata
+                # is exercised independently and must remain incomplete.
+                "notable_prerequisites": "",
+                "card_states": [
+                    {
+                        "card": name,
+                        "zones": ["B"],
+                        "battlefield": "",
+                        "graveyard": "",
+                        "exile": "",
+                        "library": "",
+                        "commander": False,
+                    }
+                    for name in case["cards"]
+                ],
+            }
         ]
     state = case.get("cache", "fresh")
     if state != "missing":

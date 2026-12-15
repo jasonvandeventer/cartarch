@@ -107,7 +107,11 @@ _BASIC_LANDS = frozenset(
 def unsupported_cards(rows: list) -> list[str]:
     """Positive coverage only: no regex match is never evidence of absence."""
     unsupported = set()
-    reviewed = {c["name"].casefold() for c in load_evidence()["cards"]}
+    reviewed = {
+        c["name"].casefold()
+        for c in load_evidence()["cards"]
+        if c.get("coverage") != "context_only"
+    }
     for row in rows:
         card = row.card
         if not card:
@@ -211,3 +215,56 @@ def combo_outcomes(payload: object, names: set[str]) -> dict[str, list[str]]:
         for kind in kinds or {"unknown"}:
             groups[kind].append(label)
     return {key: sorted(set(value)) for key, value in groups.items()}
+
+
+def reviewed_interactions(rows: list) -> dict:
+    """Context requires matching reviewed Oracle text, not merely a name allowlist.
+
+    These notes never prove whole-deck coverage or create a mechanical floor.
+    Every required piece of a reviewed chain must be present.
+    """
+    cards = {r.card.name: r.card for r in rows if r.card and (r.quantity or 0) > 0}
+    verified = {
+        c["name"]: c
+        for c in load_evidence()["cards"]
+        if c["name"] in cards
+        and cards[c["name"]].oracle_text == c["oracle_text"]
+        and cards[c["name"]].type_line == c["type_line"]
+    }
+    return {
+        "cards": [
+            {"name": c["name"], "note": c["review_note"], "source": c["scryfall_uri"]}
+            for c in verified.values()
+            if c.get("review_note")
+        ],
+        "chains": [
+            chain
+            for chain in load_evidence().get("interactions", [])
+            if set(chain["cards"]) <= verified.keys()
+        ],
+    }
+
+
+def interaction_details(payload: dict | None) -> list[dict]:
+    """Keep output labels, physical requirements and setup separate from intent."""
+    if payload is None:
+        return []
+    details = []
+    for combo in payload["included"]:
+        pieces = combo["card_names"]
+        groups = combo_outcomes({"included": [combo]}, {n.casefold() for n in pieces})
+        details.append(
+            {
+                "cards": pieces,
+                "kinds": [k.replace("_", " ") for k, values in groups.items() if values],
+                "outcomes": combo["results"],
+                "quantities": combo.get("card_quantities"),
+                "requires_templates": combo.get("requires_templates"),
+                "prerequisites": combo.get("prerequisites", ""),
+                "notable_prerequisites": combo.get("notable_prerequisites"),
+                "card_states": combo.get("card_states"),
+                "mana_needed": combo.get("mana_needed", ""),
+                "description": combo.get("description", ""),
+            }
+        )
+    return details

@@ -11,8 +11,10 @@ from app.brackets.evidence import (
     classify_combos,
     collect_candidates,
     combo_outcomes,
+    interaction_details,
     load_evidence,
     reviewed_evidence,
+    reviewed_interactions,
     strong_evidence,
     unsupported_cards,
 )
@@ -77,8 +79,21 @@ def prepare_evaluation(
         gaps.append(
             "Interactions have finite, conditional, unknown or multi-card outcomes; review is needed."
         )
+    missing_setup = bool(payload) and any(
+        combo.get("notable_prerequisites") is None or combo.get("card_states") is None
+        for combo in payload["included"]
+    )
+    if missing_setup:
+        gaps.append(
+            "Some cached interaction prerequisites were not retained; refresh evidence before claiming complete verification."
+        )
     evidence_rows = [row for row in rows if row.card and (row.quantity or 0) > 0]
     unsupported = unsupported_cards(evidence_rows)
+    interaction_review = reviewed_interactions(evidence_rows)
+    if interaction_review["chains"]:
+        gaps.append(
+            "Reviewed interaction chains are conditional on their documented setup and resources."
+        )
     if unsupported:
         gaps.append("Some card interactions are outside supported evidence coverage.")
     intent = load_intent(session, deck.id, user_id, composition)
@@ -160,7 +175,7 @@ def prepare_evaluation(
         if not tracked
         else (
             "partial"
-            if unsupported or contextual or (turns and reviewed["recursion"])
+            if unsupported or contextual or missing_setup or (turns and reviewed["recursion"])
             else "bounded reviewed coverage"
         ),
         "declared_bracket": "undeclared"
@@ -177,6 +192,15 @@ def prepare_evaluation(
     return {
         "dimensions": dimensions,
         "reviewed_evidence": reviewed,
+        "reviewed_interactions": interaction_review,
+        "interaction_details": interaction_details(payload),
+        "coverage_summary": {
+            "scope": "Selected restriction effects and interaction chains; not exhaustive deck verification",
+            "reviewed_card_contexts": len(interaction_review["cards"]),
+            "reviewed_chains": len(interaction_review["chains"]),
+            "outside_bounded_coverage": len(unsupported),
+            "manual_card_classification_required": False,
+        },
         "combo_outcomes": combo_outcomes(payload, {name.casefold() for name in names})
         if combo_state == "fresh"
         else {},

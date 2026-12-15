@@ -16,7 +16,8 @@ Production publication requires explicit owner approval. No production tags or m
 - [x] Add isolated read-only legacy/v5 comparison tooling with synthetic regression coverage.
 - [x] DEV-010.3: bounded pagination, seven-day evidence aging, independent legacy recovery and synthetic comparison matrix.
 - [x] DEV-010.4: import and compare six authorized development decks; correct live retrieval and preview defects.
-- [ ] Expand reviewed interaction coverage and resolve remaining acceptance limitations.
+- [x] DEV-010.5: reviewed material interactions, finite outcomes, legacy terminology and evidence presentation.
+- [ ] DEV-011: integrate the validated subsystem across application surfaces without losing evidence distinctions.
 - [ ] Integrate active UI/public/API surfaces and refresh/supersede the dated legality overlay.
 - [ ] Rehearse fresh installation, upgrade and v4 rollback on expanded schema.
 - [ ] Broader integration/rollback acceptance before activation (six-deck shadow comparison completed).
@@ -689,3 +690,176 @@ Application-wide activation is not recommended yet. Next: address evidence prese
 review finite outcome vocabulary and contextual engine coverage, reconcile legacy
 comparison semantics, then complete integration and rollback acceptance before any
 separate activation proposal.
+
+## DEV-010.5 — classification accuracy and evidence presentation
+
+Starting commit `bece6294aeb02873e606c7f0a18f1daef8e1b2f8`, feature branch only.
+AGENTS.md, the full ledger and all retained private DEV-010.4 reports/answers were
+read. Preflight tree was clean, Ruff 0.15.15 and `.githooks` verified. Independent
+CI #1242 passed all three jobs, as confirmed by the owner. Engine 2.5.0 remains
+opt-in; no composition-contract, schema, declaration, activation or deployment change.
+
+### Reviewed sources and classification boundaries
+
+Independently fetched 21 selected public Scryfall exact-name records, all 1,360
+Spellbook feature records, and two public variants. The added card snapshots match
+name, Oracle ID/text, type line and source URL. All 19 committed outcome records
+match the downloaded feature IDs, names, statuses and uncountable flags. The full
+feature snapshot SHA-256 is
+`e3b8c89337a1b8acf4e1fbc79081626908201519f1e7b034e58c3bce1c344ca2`.
+A Scryfall 429 caused the initial fetch to stop; incremental saving and bounded
+curl retries completed it. No application read path gained network requests.
+
+Public reproducible sources:
+- Scryfall `https://api.scryfall.com/cards/named?exact=<card name>`; exact public
+  card URLs and Oracle snapshots are in `app/data/commander/evidence-2026-12-14.json`.
+- [Spellbook features](https://backend.commanderspellbook.com/features/?limit=100),
+  following trusted `next` links to completion.
+- [Finite amplification](https://commanderspellbook.com/combo/1883-4772/) and
+  [repeatable Food interaction](https://commanderspellbook.com/combo/2590-4321/);
+  public API `/variants/<id>/` retains notable setup and initial card states.
+
+Six exact reviewed labels were added: near-infinite creature tokens and creature
+ETB are finite output descriptions; infinite draw/death triggers and creature
+ETB/tokens are infinite output candidates. No prefix/keyword inference was added.
+Unknown labels remain unknown, helper/standalone status does not prove a win, and
+outcome magnitude/variant count never supplies v5 owner intent. Mixed outcomes stay
+separate. Three-or-more-card lines stay contextual regardless of their output labels.
+
+Twenty-one card-context notes and four fully specified interaction chains were
+added. Matching requires every required card with positive quantity and matching
+reviewed Oracle text/type, not merely two names from part of a chain. These records
+are explicitly `context_only`: they do not remove cards from unsupported coverage,
+create mechanical floors, or certify every interaction involving those cards.
+
+The four-card Ooze/Graveshifter/Altar/Plunderer review preserves the nontoken condition,
+changeling, optional return-to-hand triggers, colored recast costs and separate token
+and nontoken deaths. Independent source verification confirms Graveshifter costs 3B.
+Sacrificing the original and one of its two copies yields four colorless mana and
+two Treasures; spending three colorless and one Treasure to recast restores the
+original while leaving resources and one copy. This is potentially unbounded under
+the stated normal-resolution/no-replacement setup, not a two-card restriction or
+proof of a win. Removing any piece or changing the reviewed text suppresses the
+chain. Other notes preserve persist counters/duration, sorcery timing, tap costs,
+once-per-turn draws, trigger multiplication, replacement effects and targeted land
+removal. No general engine solver or exhaustive game-state proof is claimed.
+
+### Prerequisites and presentation
+
+The prior normalized cache omitted `notablePrerequisites` and initial card states.
+New retrieval retains and validates these alongside physical quantities, templates,
+mana, description and easy prerequisites. The process-local request cache version is
+5. Existing persisted payloads remain readable as historical/partial evidence; missing
+setup is explicitly unknown and blocks completeness, even if composition/age are fresh.
+No composition fingerprint or saved owner answer is invalidated. Old caches are not
+silently rewritten, and retrieval failures still preserve useful evidence.
+
+The opt-in preview now leads with supported minimum/reasons, declaration conflicts,
+freshness and explicit owner answers. Mechanical restrictions and answer conflicts
+remain visible with disclosure sections closed. Bracket 2 is explicitly a computational
+baseline, not a downgrade recommendation. Interaction chains, source-linked card
+conditions, original outcome labels, quantities, mana, steps, setup, six dimensions,
+coverage details and separate legality limitations remain accessible through native
+`details` elements. Ordinary unsupported cards are not alarms or a manual questionnaire.
+Owner-answer editing remains composition-checked and CSRF-protected. No global UI
+switch or read-path network request was introduced.
+
+### Legacy comparisons and discrepancy disposition
+
+The DEV-010.4 report called the saved legacy blended value a displayed bracket.
+Investigation showed the current bracket page actually displays the saved mechanical
+minimum. Comparison JSON now explicitly separates saved blended estimate, saved
+mechanics estimate, mechanical minimum/current display, owner declaration and v5
+supported minimum. It identifies differences without clamping or overwriting any
+saved value. The CLI accepts explicit `--assessment-provenance` (`unspecified`,
+`reconstructed_development`, `synthetic`); it never infers historical production origin.
+Strict local and explicitly scoped CI database endpoints and read-only transactions
+remain unchanged.
+
+Legacy combo-count messages now describe a deprecated density heuristic, not an
+asserted primary win condition or incidental intent. Historical message text remains
+in storage and in the raw `message` field; a separate `display_message` supplies safe
+context on read. Future legacy estimates use the corrected wording. Legacy numeric
+heuristics remain unchanged for backward compatibility: redesigning the deprecated
+estimator is deferred, and its numeric result must not be used as a v5 restriction.
+
+Every material DEV-010.4 discrepancy is addressed or bounded:
+- Transport and multi-card heading defects corrected in DEV-010.4 are retained.
+- Finite vocabulary, retained prerequisites, source-backed multi-card context,
+  legacy intent wording, comparison terminology and disclosure hierarchy: corrected.
+- Exhaustive interaction enumeration, all ordinary-card coverage and automatic proofs
+  of arbitrary engines: deliberately deferred; not prerequisites for useful supported
+  minimums or DEV-011 integration. Uncertainty remains visible.
+- Existing caches without setup: readable but incomplete; subsequent successful
+  retrieval can enrich them. No forced legacy rewrite during acceptance.
+- Current owner declarations and unprovided intent answers remain unknown. No new
+  material owner question arose; historical owner brackets are not current declarations.
+
+### Six-deck acceptance rerun
+
+The existing read-only comparison tooling was executed against the six explicitly
+authorized development IDs with `reconstructed_development` provenance. All six
+100-card composition fingerprints and both composition-scoped owner answers remain
+valid. Read-only database transactions and before/after record digests confirm saved
+legacy estimates/findings and intent rows were unchanged; declarations remain unset.
+All six caches are still fresh, so no unnecessary external deck resubmission occurred.
+
+All six supported minimums are unchanged. One finite-amplification finding moves from
+unknown to reviewed finite; a known two-card candidate retains its owner-confirmed
+incidental treatment. The complex-engine deck gains fourteen reviewed card contexts
+and two complete multi-card chains without a two-card violation. Other decks gain
+selected context where relevant. All six remain partial: this batch improves useful
+coverage and explanation rather than relabeling unknown evidence as comprehensive.
+Existing separate format checks remain without findings. Private before/after matrix,
+discrepancy dispositions, source audit, owner-answer preservation and validation logs
+remain outside Git; no full private decklist was added to tests or the corpus.
+
+### Validation checkpoint
+
+Implementation/test diff SHA-256 (`git diff --cached -- app scripts tests`,
+excluding this ledger):
+`e64bbe1b429299e873707074170178228e52da7ec9930bab67407d5da96afffb`.
+
+- Ruff 0.15.15: actual whole-tree `.venv/bin/ruff check .` and
+  `.venv/bin/ruff format --check .` exited 0; 377 Python files already formatted.
+- Final targeted SQLite: 221 passed, 1 skipped, exit 0. PostgreSQL: 222 passed,
+  exit 0, including strict endpoint/read-only comparison coverage.
+- Final full SQLite: 2,381 passed, 5 skipped, exit 0 (77.88s).
+- Final full PostgreSQL: 2,385 passed, 1 skipped, exit 0 (662.22s).
+- Chromium/Firefox: 88 preview checks plus the existing browser suite and nine
+  fixture tests; final rerun exited 0.
+- Twenty-four pytest cases were added (23 classification/setup/legacy regressions
+  and one missing-setup completeness case). Existing synthetic complete-evidence
+  fixtures now explicitly retain their stipulated setup instead of assuming it.
+- Six-deck read-only acceptance rerun passed; two independently downloaded public
+  variants normalized with notable prerequisites/card states intact; all 19 feature
+  records and 21 new card snapshots matched the downloaded source fields.
+- Complete diff reviewed for classification, ownership, escaped rendering, preserved
+  history/intent, bounded cache behavior, no read-path network and no scope expansion.
+  `git diff --check` passed. Direct `.githooks/pre-commit` execution exited 0:
+  staged pinned Ruff lint/format, pre-commit Ruff and deptry passed.
+
+Exact regression commands use the existing untracked isolation wrapper; PostgreSQL
+is only `cartarch_test` on `127.0.0.1:55432`, never the development or production DB:
+
+```sh
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/test_commander_v5_accuracy.py tests/test_commander_v5_completeness.py tests/test_commander_v5_reliability.py tests/test_commander_v5_retrieval.py tests/test_commander_v5_comparisons.py tests/test_bracket_floor.py tests/test_deck_bracket_page.py tests/test_combo_refresh.py tests/test_comparison_endpoint.py -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/test_commander_v5_accuracy.py tests/test_commander_v5_completeness.py tests/test_commander_v5_reliability.py tests/test_commander_v5_retrieval.py tests/test_commander_v5_comparisons.py tests/test_bracket_floor.py tests/test_deck_bracket_page.py tests/test_combo_refresh.py tests/test_comparison_endpoint.py -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite npm run test:browser
+PATH="$PWD/.venv/bin:$PATH" .githooks/pre-commit
+```
+
+Intermediate failures: one targeted invocation referenced a nonexistent test filename
+(exit 4, no tests); corrected to the actual legacy test modules. The first stricter
+completeness run failed two synthetic scenarios lacking setup metadata (exit 1 on
+both backends); fixture setup was supplied, assertions retained, and final suites rerun.
+No failing run is counted as a pass. The pre-existing nine-table schema drift is untouched.
+
+Readiness: the subsystem is suitable for DEV-011 application-wide integration work
+once the final validation/independent CI gates pass. Integration must preserve these
+separate dimensions and explicit uncertainty; it must not turn the baseline into a
+recommended declaration or promote legacy density heuristics to v5 restrictions.
+This is not authorization to activate globally, deploy, or skip integration/rollback
+acceptance and the later owner release decision.

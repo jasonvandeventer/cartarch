@@ -333,3 +333,23 @@ def test_preview_evidence_states(client, db, user, assessed_deck, monkeypatch):
         Path(directory, "commander-incomplete.html").write_text(incomplete.text)
         Path(directory, "commander-expired.html").write_text(expired.text)
         Path(directory, "commander-contextual.html").write_text(contextual.text)
+
+
+def test_older_cache_without_setup_cannot_claim_complete(db, user, assessed_deck):
+    deck, cache = assessed_deck
+    cache.payload = json.dumps(
+        {
+            "included": [
+                {
+                    "card_names": ["Isamaru, Hound of Konda", "Plains"],
+                    "results": ["Infinite card draw"],
+                }
+            ]
+        }
+    )
+    db.flush()
+    prepared = prepare_evaluation(db, deck.id, user.id)
+    assert prepared["combo_state"] == "fresh"
+    assert not prepared["result"].complete
+    assert prepared["dimensions"]["interaction_coverage"] == "partial"
+    assert "prerequisites were not retained" in " ".join(prepared["result"].limitations)

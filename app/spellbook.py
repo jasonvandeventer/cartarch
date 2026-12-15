@@ -15,7 +15,7 @@ _CACHE_MAX_ENTRIES = 32
 _RETRY_AT: dict = {}
 _RATE_LIMIT_UNTIL = 0.0
 _MAX_RESPONSE_BYTES = 16 * 1024 * 1024
-_COMBO_CACHE_VERSION = 4  # Canonical quantities and validated response structure.
+_COMBO_CACHE_VERSION = 5  # Also retain notable prerequisites and initial card states.
 
 _API_URL = "https://backend.commanderspellbook.com/find-my-combos/"
 
@@ -262,6 +262,23 @@ def _parse_combo(combo: dict, deck_set: set) -> dict:
         "description": combo.get("description", "").strip(),
         "results": produces,
         "prerequisites": combo.get("easyPrerequisites", "").strip(),
+        "notable_prerequisites": combo.get("notablePrerequisites", "").strip()
+        if "notablePrerequisites" in combo
+        else None,
+        "card_states": [
+            {
+                "card": u["card"]["name"],
+                "zones": u.get("zoneLocations", []),
+                "battlefield": u.get("battlefieldCardState", ""),
+                "graveyard": u.get("graveyardCardState", ""),
+                "exile": u.get("exileCardState", ""),
+                "library": u.get("libraryCardState", ""),
+                "commander": u.get("mustBeCommander", False),
+            }
+            for u in combo["uses"]
+        ]
+        if all("zoneLocations" in u for u in combo["uses"])
+        else None,
         "mana_needed": combo.get("manaNeeded", ""),
         "popularity": combo.get("popularity", 0),
     }
@@ -289,6 +306,28 @@ def valid_combo_payload(payload: object, available: dict | None = None) -> bool:
             return False
         for key in ("description", "prerequisites", "mana_needed"):
             if key in combo and not isinstance(combo[key], str):
+                return False
+        notable = combo.get("notable_prerequisites")
+        if notable is not None and not isinstance(notable, str):
+            return False
+        states = combo.get("card_states")
+        if states is not None:
+            if not isinstance(states, list) or len(states) != len(names):
+                return False
+            if any(
+                not isinstance(s, dict)
+                or s.get("card") != name
+                or not isinstance(s.get("zones"), list)
+                or not all(
+                    isinstance(z, str) and z in {"H", "B", "G", "E", "L", "C"} for z in s["zones"]
+                )
+                or any(
+                    not isinstance(s.get(k), str)
+                    for k in ("battlefield", "graveyard", "exile", "library")
+                )
+                or type(s.get("commander")) is not bool
+                for s, name in zip(states, names, strict=True)
+            ):
                 return False
         quantities = combo.get("card_quantities")
         if "card_quantities" in combo and (

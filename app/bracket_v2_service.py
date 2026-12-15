@@ -756,6 +756,15 @@ def compute_soft_score(
     return max(0, min(100, score))
 
 
+def legacy_combo_message(count) -> str:
+    """Describe a deprecated density heuristic without asserting owner intent."""
+    return (
+        f"Legacy combo-density heuristic: {count} included Spellbook variants. "
+        "Variant count and tutor support do not establish infinite outcomes, "
+        "intended use, or a primary win condition."
+    )
+
+
 def derive_combo_role(
     combos: dict | None, tutor_count: int, commander_names: set[str]
 ) -> tuple[str, list[Finding]]:
@@ -785,10 +794,7 @@ def derive_combo_role(
                 finding_type="combo_compact_detected",
                 finding_value=str(combo_count),
                 severity="critical",
-                message=(
-                    f"Commander is part of a complete combo with {tutor_count} tutors "
-                    "to assemble. This is a compact combo deck — Bracket 5."
-                ),
+                message=legacy_combo_message(combo_count),
                 contributes_to_bracket=5,
                 weight=10.0,
             )
@@ -801,10 +807,7 @@ def derive_combo_role(
                 finding_type="combo_primary_detected",
                 finding_value=str(combo_count),
                 severity="critical",
-                message=(
-                    f"{combo_count} complete combo line{'s' if combo_count != 1 else ''} "
-                    f"with {tutor_count} tutors — combo is the primary win condition. Bracket 4+."
-                ),
+                message=legacy_combo_message(combo_count),
                 contributes_to_bracket=4,
                 weight=8.0,
             )
@@ -812,17 +815,12 @@ def derive_combo_role(
         return "primary", findings
 
     if combo_count >= 1 and tutor_count >= 2:
-        sample_names = [", ".join(c.get("card_names", [])[:3]) for c in included[:2]]
         findings.append(
             Finding(
                 finding_type="combo_backup_detected",
                 finding_value=str(combo_count),
                 severity="warning",
-                message=(
-                    f"{combo_count} complete combo line{'s' if combo_count != 1 else ''} "
-                    f"({'; '.join(sample_names)}) with {tutor_count} tutors. "
-                    "Backup combo line — Bracket 3+."
-                ),
+                message=legacy_combo_message(combo_count),
                 contributes_to_bracket=3,
                 weight=4.0,
             )
@@ -834,10 +832,7 @@ def derive_combo_role(
             finding_type="combo_incidental_detected",
             finding_value=str(combo_count),
             severity="info",
-            message=(
-                f"{combo_count} complete combo line{'s' if combo_count != 1 else ''} "
-                "but few tutors — combo presence appears incidental, not the plan."
-            ),
+            message=legacy_combo_message(combo_count),
             contributes_to_bracket=None,
             weight=1.0,
         )
@@ -1168,6 +1163,18 @@ def load_persisted_estimate(session: Session, deck_id: int) -> dict | None:
     all_findings = [
         {"type": f[0], "value": f[1], "severity": f[2], "message": f[3]} for f in findings
     ]
+    for finding in all_findings:
+        finding["display_message"] = (
+            legacy_combo_message(finding["value"])
+            if finding["type"]
+            in {
+                "combo_compact_detected",
+                "combo_primary_detected",
+                "combo_backup_detected",
+                "combo_incidental_detected",
+            }
+            else finding["message"]
+        )
     return {
         "bracket": est[1],
         "mechanics_bracket": est[2],

@@ -49,6 +49,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--user-id", required=True, type=int)
     parser.add_argument("--deck-id", required=True, type=int, action="append")
+    parser.add_argument(
+        "--assessment-provenance",
+        choices=("unspecified", "reconstructed_development", "synthetic"),
+        default="unspecified",
+        help="Explicit origin of saved legacy assessments; never inferred from deck identity.",
+    )
     args = parser.parse_args()
     try:
         url = validate_database_url(os.environ.get("DATABASE_URL", ""))
@@ -62,7 +68,15 @@ def main():
         with engine.connect() as connection, connection.begin():
             connection.execute(text("SET TRANSACTION READ ONLY"))
             with Session(bind=connection, autoflush=False) as session:
-                result = [compare_deck(session, deck_id, args.user_id) for deck_id in args.deck_id]
+                result = [
+                    compare_deck(
+                        session,
+                        deck_id,
+                        args.user_id,
+                        assessment_provenance=args.assessment_provenance,
+                    )
+                    for deck_id in args.deck_id
+                ]
         print(json.dumps(result, indent=2, default=str))
     except Exception as exc:
         raise SystemExit(
