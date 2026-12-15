@@ -3,6 +3,7 @@
 Source DATABASE_URL from the isolated local configuration. Only cartarch_dev or
 cartarch_test at 127.0.0.1:55432 is accepted. Use only synthetic or owner-authorized
 imported lists. No assessment is persisted. JSON is written to stdout.
+The verify workflow may explicitly opt into its exact isolated CI test endpoint.
 """
 
 import argparse
@@ -19,18 +20,27 @@ from sqlalchemy.orm import Session
 def validate_database_url(raw: str):
     try:
         url = make_url(raw)
+        local_endpoint = url.port == 55432 and url.database in {"cartarch_dev", "cartarch_test"}
+        # Opt-in belongs only to verify.yml's PostgreSQL test step. Neither a
+        # generic CI marker nor TEST_DATABASE_URL alone authorizes another port.
+        ci_test_endpoint = (
+            os.environ.get("GITHUB_ACTIONS") == "true"
+            and os.environ.get("CARTARCH_COMPARISON_CI_TEST") == "1"
+            and url.port == 5432
+            and url.database == "cartarch_test"
+            and url == make_url(os.environ.get("TEST_DATABASE_URL", ""))
+        )
         valid = (
             url.get_backend_name() == "postgresql"
             and url.host == "127.0.0.1"
-            and url.port == 55432
-            and url.database in {"cartarch_dev", "cartarch_test"}
+            and (local_endpoint or ci_test_endpoint)
             and not url.query
         )
     except Exception:
         valid = False
     if not valid:
         raise ValueError(
-            "Only the isolated local development/test PostgreSQL endpoint is permitted"
+            "Only the isolated local development/test or explicitly scoped CI test endpoint is permitted"
         )
     return url
 

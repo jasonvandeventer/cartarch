@@ -353,3 +353,71 @@ were updated to the explicit new contract. A Ruff pass caught a missing test imp
 which was fixed. Two in-progress full PostgreSQL runs were interrupted (exit 130)
 to incorporate review findings: independent coverage/null metadata handling, then
 zero-quantity mechanical evidence. These interrupted runs are not counted as passes.
+
+## CI #1239 — scoped comparison test endpoint correction
+
+Starting commit: `84e862f18c6d788cbb99a74068028bfb9f9070b5`.
+[Failed workflow 49443613854](https://github.com/jasonvandeventer/cartarch/actions/runs/49443613854)
+reported 2260 passed, 1 failed, 1 skipped in PostgreSQL. Its comparison CLI subprocess
+rejected the Actions service at port 5432; local validation used port 55432. Ruff,
+SQLite and migration rehearsal passed. This was an endpoint configuration mismatch,
+not an assessment failure.
+
+The local CLI boundary remains PostgreSQL `cartarch_dev` or `cartarch_test` at
+`127.0.0.1:55432`. A narrowly scoped exception requires all of:
+
+- `GITHUB_ACTIONS=true`;
+- `CARTARCH_COMPARISON_CI_TEST=1`, set only in verify.yml's PostgreSQL suite step;
+- PostgreSQL `cartarch_test` at exactly `127.0.0.1:5432`;
+- a parsed URL identical to `TEST_DATABASE_URL`, with no connection query parameters.
+
+These markers are an explicit test opt-in, not proof of infrastructure identity.
+The test runner must provision an isolated instance. Remote hosts, production/development
+names on port 5432, other ports and unsafe query overrides remain rejected even with
+both markers. The read-only transaction, owner/deck selection and existing integration
+test are unchanged. No assertion was weakened and the PostgreSQL integration was not skipped.
+
+Added 17 endpoint regression cases. Targeted runs include the existing subprocess
+integration test, using both the normal local test service and a newly created
+disposable PostgreSQL 18 container matching CI at loopback port 5432. Before any connection,
+verified the port was unused, then verified the new container ID, audit label, exact
+loopback binding, fresh anonymous storage and database name. Removed the disposable
+container after validation. No existing port-5432 service was accessed.
+
+Validation results and exact commands are recorded below. DEV-010.3 remains deferred
+until the corrective commit's independent CI gate passes. No application behavior,
+schemas, activation, production access, release tags or publishing changes belong to this fix.
+
+Corrective implementation diff SHA-256 (`git diff --cached --binary -- scripts tests
+.github/workflows/verify.yml`, excluding this ledger):
+`e294dbd75f16e0534931e22f0a81881b769196bc62841f2d8f29f052da68419b`.
+
+- Ruff 0.15.15: whole-tree lint and formatting passed, exit 0 (373 Python files).
+- Targeted SQLite: 56 passed, 1 skipped, exit 0.
+- Targeted local PostgreSQL: 57 passed, exit 0 (8.12 seconds).
+- Disposable CI PostgreSQL reproduction: 57 passed, exit 0 (7.89 seconds), including
+  the originally failing CLI integration test with the CI environment configuration.
+- Full SQLite: 2274 passed, 5 skipped, exit 0 (77.90 seconds).
+- Full local PostgreSQL: 2278 passed, 1 skipped, exit 0 (608.69 seconds), using only
+  `cartarch_test` at `127.0.0.1:55432`.
+- All-files pre-commit: Ruff lint/format and deptry passed, exit 0.
+- Complete corrective diff reviewed; whitespace checks passed; `.githooks` remains enabled.
+
+Exact validation commands (untracked local wrappers isolate and validate endpoints;
+the CI wrapper additionally verifies the disposable container identity before testing):
+
+```sh
+.venv/bin/ruff --version
+.venv/bin/ruff check .
+.venv/bin/ruff format --check .
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest -q tests/test_comparison_endpoint.py tests/test_commander_v5_reliability.py --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest -q tests/test_comparison_endpoint.py tests/test_commander_v5_reliability.py --tb=short
+.venv/bin/python /tmp/cartarch-ci-1239-validate.py .venv/bin/pytest -q tests/test_comparison_endpoint.py tests/test_commander_v5_reliability.py --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py sqlite .venv/bin/pytest tests/ -q --tb=short
+.venv/bin/python /tmp/cartarch-v5-validate.py postgres .venv/bin/pytest tests/ -q --tb=short
+PATH="$PWD/.venv/bin:$PATH" .venv/bin/pre-commit run --all-files
+```
+
+No local browser rerun: templates and JavaScript did not change. Independent PR CI
+also exercises browser/image checks and migration rehearsal before this correction
+can unblock DEV-010.3. Nine-table baseline schema drift remains untouched.
