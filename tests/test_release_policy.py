@@ -31,10 +31,13 @@ def test_publication_rejects_unapproved_or_nonrelease_ref(ref_type, tag):
         validate_release(ref_type, tag, {"schema_version": 1, "approved_major": 4})
 
 
-def test_major_promotion_is_explicit_and_initial_policy_stays_four():
+def test_reviewed_v5_policy_allows_only_major_five():
     policy = json.loads(Path(".github/release-policy.json").read_text())
-    assert policy == {"schema_version": 1, "approved_major": 4}
-    validate_release("tag", "v5.0.0", {"schema_version": 1, "approved_major": 5})
+    assert policy == {"schema_version": 1, "approved_major": 5}
+    validate_release("tag", "v5.0.0", policy)
+    for tag in ("v4.20.15", "v6.0.0"):
+        with pytest.raises(ValueError):
+            validate_release("tag", tag, policy)
     with pytest.raises(ValueError):
         validate_release("tag", "v4.20.15", {"schema_version": 1, "approved_major": True})
 

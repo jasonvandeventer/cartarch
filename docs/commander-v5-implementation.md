@@ -1267,8 +1267,9 @@ the critical path. The consolidated procedure is
 PR #186's feature branch incorporates current main
 `bc5482a5f1890399c7ac90c1fe1904fe3aa950fd` without dropping the installed publication
 permissions/environment gate or the v5 PostgreSQL comparison CI marker. V5 version
-records now say 5.0.0, preparation date 2026-12-16; publication major stays 4 until
-explicit owner authorization. The existing release helper now preserves the actual
+records now say 5.0.0, preparation date 2026-12-16; production main stays at major 4 until
+explicit owner authorization. The final draft PR proposes major 5 and tests that
+other majors remain rejected, avoiding another policy-only release checkpoint. The existing release helper now preserves the actual
 `main:cartarch-image-candidates` routing and targets current GitOps `b786331...`.
 The refreshed exact current-artifact pin patch is retained, but its application is
 combined with the eventual v5 digest promotion rather than deployed separately.

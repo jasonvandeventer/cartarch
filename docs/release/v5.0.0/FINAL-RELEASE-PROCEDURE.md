@@ -113,9 +113,9 @@ agreed recovery point and verified retained copy.
 
 1. Reconcile PR #186 with current main; preserve all protected publication controls
    and the PostgreSQL comparison CI marker. Finalize Chronicle/README as v5.0.0.
-   Keep the installed/main approved major at 4 until the owner authorizes promotion.
-   After that authorization, apply the single-field major-5 change to the reviewed
-   v5 source and rerun its required CI before merging/tagging. Release date must
+   The draft PR includes the single-field major-5 proposal and its strict tests.
+   Installed main remains at major 4 until the owner authorizes merging that exact
+   CI-approved head. No additional policy commit is needed after approval. Release date must
    match the actual approved release date if it differs from preparation.
 2. Prepare v4.20.15 from exact v4.20.14 plus the already rehearsed two-file account
    cleanup fix, final version records and the publication-safety backport. No v5
