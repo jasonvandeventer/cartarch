@@ -64,7 +64,7 @@ def test_binary_rollback_changes_only_application_pin_and_major_policy(documents
     )
     assert (
         rollback["updater"]["spec"]["writeBackConfig"]["gitConfig"]["branch"]
-        == "cartarch-image-candidates"
+        == "main:cartarch-image-candidates"
     )
     assert rollback["application"]["spec"]["source"]["targetRevision"] == "main"
     assert documents["deployment.yaml"]["spec"]["template"]["spec"]["containers"][0][

@@ -2,7 +2,7 @@
   "schema_version": 1,
   "active": false,
   "approved_major": 5,
-  "gitops_commit": "cd9afab0e271a7ae2962ada891105816ec66073c",
+  "gitops_commit": "b786331fce522d8450a8cf988cb0361c59672081",
   "migrator_revision": "f5c0c20261214",
   "application": {
     "version": "5.0.0",

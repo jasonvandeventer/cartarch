@@ -1256,3 +1256,63 @@ Ordinary development/regression infrastructure and GitOps source were not remove
 Release recommendation: **ready for explicit owner review of the concrete proposal**, with
 operational approval/setup decisions enumerated in its blocker table. Not production approval,
 not a claim that live safeguards exist, and not authorization for global activation.
+
+## Release scope reduction — final local preparation (2026-12-16)
+
+The owner narrowed the remaining work to shipping v5 safely. No additional
+infrastructure hardening, feature development or repeated baseline rollout is on
+the critical path. The consolidated procedure is
+`docs/release/v5.0.0/FINAL-RELEASE-PROCEDURE.md`.
+
+PR #186's feature branch incorporates current main
+`bc5482a5f1890399c7ac90c1fe1904fe3aa950fd` without dropping the installed publication
+permissions/environment gate or the v5 PostgreSQL comparison CI marker. V5 version
+records now say 5.0.0, preparation date 2026-12-16; publication major stays 4 until
+explicit owner authorization. The existing release helper now preserves the actual
+`main:cartarch-image-candidates` routing and targets current GitOps `b786331...`.
+The refreshed exact current-artifact pin patch is retained, but its application is
+combined with the eventual v5 digest promotion rather than deployed separately.
+
+The failed recovery drill's embedded timeline-1 manifest is not evidence of
+corruption in the selected timeline-6 backup. A synthetic reproduction using actual
+Barman 3.18.0 copy/filter functions proves that an existing manifest is copied
+unchanged; treating it as the current backup's authoritative manifest was a
+provenance/validation defect. The exact historical origin and physical backup's
+recoverability remain unproved. Cleanup/revocation are complete. A separately
+authorized logical production dump and isolated restore is the recommended short
+path to a demonstrably usable recovery point; no new production backup was taken.
+
+Corrected-v4 source is prepared at local commit
+`8dbbb4b7fba6b07bde5ba369bffef9c3d22a7897` in
+`/tmp/cartarch-release-final/rollback`, with remote push disabled. The account-fix
+diff from v4.20.14 is byte-identical to DEV-013 (SHA256
+`7b627ea1d1035ca48cf25221d6321d0eab7c5e0e19eff9d2f4db83f08b030b96`). Only final
+version records and the existing protected-publication backport were added to
+that rehearsed candidate. No expanded-schema rollback matrix was needlessly
+repeated. This artifact is intended for publication without a preliminary rollout.
+
+Validation of the reconciled tree:
+
+- Ruff 0.15.15 full-tree lint/format passed; corrected-v4 full-tree checks also passed.
+- V5 SQLite: 2,441 passed, 5 skipped, 82.07 s; PostgreSQL: 2,445 passed, 1 skipped,
+  663.50 s; all exits zero. Browser regression command passed for both engines.
+- Corrected-v4 SQLite: 2,158 passed, 4 skipped, 74.81 s; protected publication and
+  version metadata are included. Prior DEV-013 PostgreSQL/actual-binary rollback
+  evidence applies to the unchanged two-file application fix.
+- Targeted publication/proposal tests: 36 passed, exit zero.
+- Full five-resource production render matches the prior independent-pin render.
+  Final-release render differs only in three image references, two explicit false
+  flags and CronJob suspension. Secret and Service are identical. Synthetic
+  digests are confined to local render fixtures; committed proposal placeholders
+  remain deliberately invalid until real publication identities exist.
+- `no-archiver` ran successfully from the GitOps checkout. An initial invocation
+  from Cartarch's directory was a no-op and was not counted as validation.
+- Two initial SQLite attempts stalled under sandbox socket restrictions and were
+  stopped, then rerun successfully outside that boundary using the same isolated
+  test-data guard. They are not counted as passes.
+
+Detailed sanitized command logs, synthetic source reproduction and artifact records
+are outside Git in `/tmp/cartarch-release-final`. Required remote CI must run on the
+new exact PR head; earlier successful CI is not reused as evidence for this tree.
+No main merge, publication, tag creation, production write/migration/deployment,
+backup-policy change or v5 activation is authorized by this checkpoint.

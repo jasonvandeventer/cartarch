@@ -1,0 +1,123 @@
+diff --git a/clusters/talos/argocd/image-updaters/cartarch.yaml b/clusters/talos/argocd/image-updaters/cartarch.yaml
+index e31d636..44dfecd 100644
+--- a/clusters/talos/argocd/image-updaters/cartarch.yaml
++++ b/clusters/talos/argocd/image-updaters/cartarch.yaml
+@@ -29,4 +29,4 @@ spec:
+             updateStrategy: "semver"
+           manifestTargets:
+             kustomize:
+-              name: "ghcr.io/jasonvandeventer/cartarch"
++              name: "cartarch-application"
+diff --git a/clusters/talos/manifests/cartarch/.argocd-source-cartarch.yaml b/clusters/talos/manifests/cartarch/.argocd-source-cartarch.yaml
+deleted file mode 100644
+index f901963..0000000
+--- a/clusters/talos/manifests/cartarch/.argocd-source-cartarch.yaml
++++ /dev/null
+@@ -1,3 +0,0 @@
+-kustomize:
+-  images:
+-  - ghcr.io/jasonvandeventer/cartarch=ghcr.io/jasonvandeventer/cartarch:v4.20.14
+diff --git a/clusters/talos/manifests/cartarch/README.md b/clusters/talos/manifests/cartarch/README.md
+index b228b76..e39ea87 100644
+--- a/clusters/talos/manifests/cartarch/README.md
++++ b/clusters/talos/manifests/cartarch/README.md
+@@ -5,7 +5,11 @@ Postgres co-located; blue/k3s decommissioned after the v4.0.0 cutover). This REA
+ the parity record vs the old blue Deployment.
+ 
+ **Synced** by `clusters/talos/argocd/apps/cartarch.yaml` (automated prune+selfHeal, SSA)
+-and promoted by argocd-image-updater (semver) via `.argocd-source-cartarch.yaml`.
++with three reviewed digest pins in `kustomization.yaml`: `cartarch-application`,
++`cartarch-migrator`, and `cartarch-scheduled`. Image Updater discovers only 4.x
++candidates on `cartarch-image-candidates`; no Application tracks that branch.
++Never merge its writeback file into main. Verify an artifact and change each
++intended role pin through a reviewed PR instead.
+ 
+ ## Namespace
+ The app runs **in `cnpg-system`**, co-located with the `cartarch-prod` CNPG cluster.
+@@ -22,8 +26,8 @@ service both same-namespace, so there is **no cross-namespace secret mirror**.
+ - `cronjob.yaml` — `cartarch-price-ingest`, daily 12:00 UTC (07:00 UTC-5)
+ - `cartarch-secrets.sealedsecret.yaml` — SESSION_SECRET_KEY + RESEND_API_KEY, sealed for
+   `cnpg-system` (in-git; the earlier out-of-band apply is retired)
+-- `kustomization.yaml` — bundles the above; `newTag` kept maintained-correct as a
+-  fallback, the image-updater override is authoritative
++- `kustomization.yaml` — bundles the above with independent immutable role pins;
++  no shared image override or fallback tag is authoritative
+ 
+ ## Deltas from blue (all intentional)
+ | Blue | Green | Why |
+diff --git a/clusters/talos/manifests/cartarch/cronjob.yaml b/clusters/talos/manifests/cartarch/cronjob.yaml
+index 98bbd5d..c3ac826 100644
+--- a/clusters/talos/manifests/cartarch/cronjob.yaml
++++ b/clusters/talos/manifests/cartarch/cronjob.yaml
+@@ -24,7 +24,7 @@ spec:
+               type: RuntimeDefault
+           containers:
+             - name: price-ingest
+-              image: ghcr.io/jasonvandeventer/cartarch
++              image: cartarch-scheduled
+               securityContext:
+                 allowPrivilegeEscalation: false
+                 capabilities:
+diff --git a/clusters/talos/manifests/cartarch/deployment.yaml b/clusters/talos/manifests/cartarch/deployment.yaml
+index 480628f..7347748 100644
+--- a/clusters/talos/manifests/cartarch/deployment.yaml
++++ b/clusters/talos/manifests/cartarch/deployment.yaml
+@@ -46,7 +46,7 @@ spec:
+       terminationGracePeriodSeconds: 60
+       containers:
+         - name: cartarch
+-          image: ghcr.io/jasonvandeventer/cartarch:v4.0.0 # the APP image, NOT -migrate
++          image: cartarch-application # reviewed application pin
+           imagePullPolicy: IfNotPresent
+           # Recompose a SQLAlchemy psycopg-v3 URL from the CNPG app secret's PARTS
+           # (CNPG's raw `uri` key is plain postgresql:// -> psycopg2, not installed),
+diff --git a/clusters/talos/manifests/cartarch/kustomization.yaml b/clusters/talos/manifests/cartarch/kustomization.yaml
+index 9d6516d..2773f99 100644
+--- a/clusters/talos/manifests/cartarch/kustomization.yaml
++++ b/clusters/talos/manifests/cartarch/kustomization.yaml
+@@ -1,9 +1,8 @@
+ apiVersion: kustomize.config.k8s.io/v1beta1
+ kind: Kustomization
+ 
+-# Green/Talos cartarch app. Now synced by clusters/talos/argocd/apps/cartarch.yaml
+-# and under argocd-image-updater (semver). The updater promotes via
+-# .argocd-source-cartarch.yaml, which overrides the newTag below at sync time.
++# Reviewed immutable role pins are authoritative for direct and Argo rendering.
++# Discovery writes only to cartarch-image-candidates; approved major remains 4.
+ #
+ # The app runs IN cnpg-system (co-located with the cartarch-prod CNPG cluster), so the
+ # CNPG app secret + the cartarch-prod-rw service resolve same-namespace. cnpg-system
+@@ -21,10 +20,14 @@ resources:
+   - migrate-job.yaml
+   - cronjob.yaml
+ 
+-# newTag is now maintained-correct (matches the live prod tag) as a fallback for a
+-# direct `kubectl apply -k`. The image-updater override in .argocd-source-cartarch.yaml
+-# remains authoritative for ArgoCD syncs; bump this field as deliberate cleanup only.
+-# See PROJECT-PORTFOLIO-INDEX Operational reference.
++# Promote each role only through a reviewed PR; never merge candidate writeback.
+ images:
+-  - name: ghcr.io/jasonvandeventer/cartarch
+-    newTag: v4.1.18
++  - name: cartarch-application
++    newName: ghcr.io/jasonvandeventer/cartarch
++    digest: sha256:44d00eab46baf73a491e89273ca7795f9bafcb6dcd312bb7fc8ce95b737bf77a
++  - name: cartarch-migrator
++    newName: ghcr.io/jasonvandeventer/cartarch
++    digest: sha256:44d00eab46baf73a491e89273ca7795f9bafcb6dcd312bb7fc8ce95b737bf77a
++  - name: cartarch-scheduled
++    newName: ghcr.io/jasonvandeventer/cartarch
++    digest: sha256:44d00eab46baf73a491e89273ca7795f9bafcb6dcd312bb7fc8ce95b737bf77a
+diff --git a/clusters/talos/manifests/cartarch/migrate-job.yaml b/clusters/talos/manifests/cartarch/migrate-job.yaml
+index c6ab286..8d8f5ad 100644
+--- a/clusters/talos/manifests/cartarch/migrate-job.yaml
++++ b/clusters/talos/manifests/cartarch/migrate-job.yaml
+@@ -20,7 +20,7 @@ spec:
+           type: RuntimeDefault
+       containers:
+         - name: migrate
+-          image: ghcr.io/jasonvandeventer/cartarch
++          image: cartarch-migrator
+           securityContext:
+             allowPrivilegeEscalation: false
+             capabilities:

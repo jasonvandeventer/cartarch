@@ -76,7 +76,7 @@ def proposal(documents, lock):
         for role in ROLES
     ]
     updater = docs["updater"]["spec"]
-    updater["writeBackConfig"]["gitConfig"]["branch"] = "cartarch-image-candidates"
+    updater["writeBackConfig"]["gitConfig"]["branch"] = "main:cartarch-image-candidates"
     image = updater["applicationRefs"][0]["images"][0]
     image["imageName"] = f"{REPOSITORY}:{lock['approved_major']}.x"
     image["manifestTargets"]["kustomize"]["name"] = "cartarch-application"

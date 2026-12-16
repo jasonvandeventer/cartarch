@@ -18,13 +18,13 @@ spec:
   writeBackConfig:
     method: "git:secret:argocd/image-updater-git-creds"
     gitConfig:
-      branch: "main"
+      branch: "main:cartarch-image-candidates"
 
   applicationRefs:
     - namePattern: "cartarch"
       images:
         - alias: "cartarch"
-          imageName: "ghcr.io/jasonvandeventer/cartarch"
+          imageName: "ghcr.io/jasonvandeventer/cartarch:4.x"
           commonUpdateSettings:
             updateStrategy: "semver"
           manifestTargets:

@@ -1,3 +1,11 @@
+> **Current release path:** [Consolidated final procedure](FINAL-RELEASE-PROCEDURE.md).
+> Main-branch/tag protections and development updater isolation are complete.
+> Independent pinning is combined with the v5 rollout; corrected v4 is published
+> for rollback without a preliminary production deployment. The historical
+> DEV-013 evidence below is retained; its installation checklist and old GitOps
+> base are superseded. The refreshed proposal patch targets GitOps `b786331...`
+> and still deliberately requires real published digests.
+
 # DEV-013 release proposal — owner review required
 
 This proposal was prepared from Cartarch `b3aa7267afb5a5014764bb878abec7cc4982f93a`

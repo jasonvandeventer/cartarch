@@ -460,14 +460,14 @@
 -    method: "git:secret:argocd/image-updater-git-creds"
 +    method: git:secret:argocd/image-updater-git-creds
      gitConfig:
--      branch: "main"
+-      branch: "main:cartarch-image-candidates"
 -
-+      branch: cartarch-image-candidates
++      branch: main:cartarch-image-candidates
    applicationRefs:
 -    - namePattern: "cartarch"
 -      images:
 -        - alias: "cartarch"
--          imageName: "ghcr.io/jasonvandeventer/cartarch"
+-          imageName: "ghcr.io/jasonvandeventer/cartarch:4.x"
 -          commonUpdateSettings:
 -            updateStrategy: "semver"
 -          manifestTargets:
@@ -487,4 +487,4 @@
 @@ -1,3 +0,0 @@
 -kustomize:
 -  images:
--  - ghcr.io/jasonvandeventer/cartarch=ghcr.io/jasonvandeventer/cartarch:v4.20.0
+-  - ghcr.io/jasonvandeventer/cartarch=ghcr.io/jasonvandeventer/cartarch:v4.20.14
