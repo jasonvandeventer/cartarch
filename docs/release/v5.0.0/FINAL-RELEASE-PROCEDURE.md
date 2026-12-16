@@ -92,8 +92,10 @@ pg_restore --exit-on-error --single-transaction --no-owner --no-acl \
 
 No application starts. Require every restore command to succeed and use an
 explicit read-only transaction for revision `6b8e75cf3da3`, complete expected table
-inventory, matching snapshot counts/sequence values, schema/constraint/index
-comparisons and representative relationship/orphan checks. Run the recovered
+inventory, matching snapshot counts and sequence definitions, schema/constraint/index
+comparisons and representative relationship/orphan checks. Sequence counters are
+not MVCC snapshot data: compare their definitions and check restored next-value
+safety against restored key maxima, not equality with a changing live counter. Run the recovered
 revision's existing migration preflight against this isolated copy only if covered
 by authorization. Do not infer exact row equality from counts alone. A database
 logical backup does not preserve cluster roles/passwords or provide WAL PITR;
