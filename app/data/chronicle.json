@@ -1,5 +1,15 @@
 [
   {
+    "version": "4.20.15",
+    "date": "2026-12-16",
+    "added": [],
+    "refined": [],
+    "resolved": [
+      "Account deletion includes retired decks and flushes queued deck cleanup within the existing transaction before location cleanup."
+    ],
+    "archivist_note": "Prepared rollback binary for the Commander v5 compatibility release; retain the v5 migrator on an expanded database. Publication does not require deployment."
+  },
+  {
     "version": "4.20.14",
     "date": "2026-12-08",
     "added": [
