@@ -1,0 +1,22 @@
+{
+  "schema_version": 1,
+  "active": false,
+  "approved_major": 5,
+  "gitops_commit": "b786331fce522d8450a8cf988cb0361c59672081",
+  "migrator_revision": "f5c0c20261214",
+  "application": {
+    "version": "5.0.0",
+    "commit": "REQUIRED_VALIDATED_APPLICATION_COMMIT",
+    "image": "ghcr.io/jasonvandeventer/cartarch@sha256:REQUIRED_APPLICATION_MANIFEST_DIGEST"
+  },
+  "migrator": {
+    "version": "5.0.0",
+    "commit": "REQUIRED_VALIDATED_MIGRATOR_COMMIT",
+    "image": "ghcr.io/jasonvandeventer/cartarch@sha256:REQUIRED_MIGRATOR_MANIFEST_DIGEST"
+  },
+  "scheduled": {
+    "version": "5.0.0",
+    "commit": "REQUIRED_VALIDATED_SCHEDULED_COMMIT",
+    "image": "ghcr.io/jasonvandeventer/cartarch@sha256:REQUIRED_SCHEDULED_MANIFEST_DIGEST"
+  }
+}

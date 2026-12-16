@@ -1,15 +1,13 @@
 """#103 Phase A — combo-refresh daemon logic.
 
-Walks every deck, fingerprints its played card list, and — only when the
-fingerprint changed — fetches combos from CommanderSpellbook, persists them to
+Walks tracked decks in rotating order and refreshes stale or malformed combos from CommanderSpellbook, persists them to
 ``deck_combos``, and recomputes + persists the deck's bracket estimate with the
 combo signal restored (``estimate_bracket_v2(combos=...)`` has run with
 ``combos=None`` since v3.27.9).
 
 Design invariants (design-of-record on #103):
-  * The fingerprint diff IS the cache invalidation — no hooks in any deck-write
-    path. The daemon re-fingerprints each pass; unchanged decks cost one local
-    query and zero network.
+  * Canonical fingerprints, bounded age and payload validation determine freshness.
+    Fresh valid evidence costs no network; malformed evidence is retried.
   * Spellbook failure (``compute_deck_combos`` → None) persists NOTHING — the
     stale fingerprint stays, so the deck retries next pass. A genuinely empty
     result ({"included": []}) is persisted like any other.
@@ -18,102 +16,94 @@ Design invariants (design-of-record on #103):
 
 from __future__ import annotations
 
-import hashlib
 import json
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.bracket_v2_service import estimate_bracket_v2, gc_list_version, persist_estimate
-from app.deck_service import compute_deck_combos, resolved_deck_rows
+from app.combo_freshness import estimate_needs_recovery, evidence_expired
+from app.deck_composition import resolve_deck_composition
+from app.deck_service import compute_deck_combos
+from app.deck_service import resolved_deck_rows as resolved_deck_rows
 from app.models import Deck, DeckCombo
+from app.spellbook import parse_cached_combos, valid_combo_payload
 from app.timeutil import utc_now
 
 
-def deck_combo_fingerprint(rows: list) -> str:
-    """Hash of exactly what feeds the Spellbook POST: the deck's card names,
-    split by commander role. Order-insensitive; quantity-insensitive (Spellbook
-    takes a name list, so a 2nd copy can't change the result)."""
-    commanders = sorted({r.card.name for r in rows if r.card and r.role == "commander"})
-    main = sorted({r.card.name for r in rows if r.card and r.role != "commander"})
-    blob = "\x00".join(commanders) + "\x01" + "\x00".join(main)
-    return hashlib.sha256(blob.encode()).hexdigest()
+def deck_combo_fingerprint(composition) -> str:
+    return composition.fingerprint
+
+
+_REFRESH_CURSOR = 0
 
 
 def refresh_stale_deck_combos(session: Session, limit: int = 3) -> int:
-    """One daemon pass: refresh up to ``limit`` decks whose fingerprint changed.
+    """Bound attempts, rotate past failures, and preserve previous data on failure.
 
-    Returns the number refreshed (0 = everything is fresh). Each refreshed deck
-    costs one Spellbook POST + a local bracket recompute; a bracket failure is
-    logged but never blocks the combo persist (combos are the primary product).
+    The process-local cursor resets on restart; each pass then resumes fair rotation.
+    A failed request never changes the persisted evidence or its timestamp.
     """
-    existing: dict[int, DeckCombo] = {dc.deck_id: dc for dc in session.query(DeckCombo).all()}
-    decks = session.query(Deck).order_by(Deck.id.asc()).all()
-    refreshed = 0
-    # #123 — the GC-list version participates in staleness: an estimate whose
-    # rules_version predates the current list stamp is stale even when the
-    # decklist fingerprint is fresh. One query for the current stamp, one for
-    # the per-deck estimate stamps (no per-deck queries).
+    global _REFRESH_CURSOR
+    if limit < 1:
+        raise ValueError("limit must be positive")
+    decks = session.query(Deck).filter(Deck.retired_at.is_(None)).order_by(Deck.id).all()
+    decks.sort(key=lambda deck: (deck.id <= _REFRESH_CURSOR, deck.id))
     current_gc_version = gc_list_version(session)
-    est_versions: dict[int, str] = {
-        r[0]: r[1]
-        for r in session.execute(text("SELECT deck_id, rules_version FROM deck_bracket_estimates"))
-    }
+    attempts = refreshed = 0
     for deck in decks:
-        if refreshed >= limit:
+        if attempts >= limit:
             break
-        if not deck.storage_location_id:
-            continue  # location-less deck has no rows to combo
-        rows = resolved_deck_rows(session, deck, deck.user_id)
-        fp = deck_combo_fingerprint(rows)
-        row = existing.get(deck.id)
-        if row is not None and row.fingerprint == fp:
-            # Decklist fresh. If the GC list moved since this deck's estimate,
-            # re-floor from the PERSISTED combos — zero network either way.
-            est_version = est_versions.get(deck.id)
-            if est_version is not None and est_version != current_gc_version:
-                try:
-                    combos = json.loads(row.payload)
-                except ValueError:
-                    combos = None
-                try:
-                    estimate = estimate_bracket_v2(session, deck, deck.user_id, combos=combos)
-                    persist_estimate(session, deck.id, estimate)
-                    refreshed += 1
-                    print(
-                        f"[combo-refresh] re-floored deck={deck.id} "
-                        f"(GC list {est_version} -> {current_gc_version})",
-                        flush=True,
-                    )
-                except Exception as exc:  # noqa: BLE001 — daemon must keep walking
-                    session.rollback()
-                    print(f"[combo-refresh] GC re-floor failed deck={deck.id}: {exc}", flush=True)
-            continue  # fresh — zero network
-
-        combos = compute_deck_combos(rows)
-        if combos is None:
-            # Spellbook unreachable — persist nothing so this deck retries.
-            print(f"[combo-refresh] fetch failed deck={deck.id}; will retry", flush=True)
+        if not deck.contents_tracked or not deck.storage_location_id:
             continue
-
-        if row is None:
-            row = DeckCombo(deck_id=deck.id, fingerprint=fp, payload=json.dumps(combos))
-            session.add(row)
-        else:
-            row.fingerprint = fp
-            row.payload = json.dumps(combos)
-        row.computed_at = utc_now()
-        session.commit()
-        refreshed += 1
-
-        # Bracket recompute with the combo signal restored. Best-effort: a
-        # failure here never rolls back the combo persist above.
+        deck_id, user_id = deck.id, deck.user_id
+        attempted = False
         try:
-            estimate = estimate_bracket_v2(session, deck, deck.user_id, combos=combos)
-            persist_estimate(session, deck.id, estimate)
-        except Exception as exc:  # noqa: BLE001 — daemon must keep walking
+            composition = resolve_deck_composition(session, deck, user_id)
+            status = deck_combo_status(session, deck_id, composition=composition)
+            saved_estimate = (
+                session.execute(
+                    text(
+                        "SELECT rules_version, generated_at, floor_bracket, final_bracket FROM deck_bracket_estimates WHERE deck_id = :id ORDER BY generated_at DESC, id DESC LIMIT 1"
+                    ),
+                    {"id": deck_id},
+                )
+                .mappings()
+                .first()
+            )
+            needs_estimate = estimate_needs_recovery(
+                saved_estimate, status["computed_at"], current_gc_version
+            )
+            if status["state"] == "fresh" and not needs_estimate:
+                continue
+            attempts += 1
+            attempted = True
+            _REFRESH_CURSOR = deck_id
+            combos = status["combos"]
+            if status["state"] != "fresh":
+                combos = compute_deck_combos(composition)
+                if not valid_combo_payload(combos, {n: q for n, _, q in composition.played}):
+                    continue
+                row = session.query(DeckCombo).filter_by(deck_id=deck_id).first()
+                if row is None:
+                    row = DeckCombo(deck_id=deck_id)
+                    session.add(row)
+                row.fingerprint = composition.fingerprint
+                row.payload = json.dumps(combos)
+                row.computed_at = utc_now()
+                session.commit()
+                refreshed += 1
+            estimate = estimate_bracket_v2(session, deck, user_id, combos=combos)
+            persist_estimate(session, deck_id, estimate)
+            if status["state"] == "fresh":
+                refreshed += 1
+        except Exception as exc:
             session.rollback()
-            print(f"[combo-refresh] bracket recompute failed deck={deck.id}: {exc}", flush=True)
+            _REFRESH_CURSOR = deck_id
+            # Resolution/database errors also consume a slot and cannot starve others.
+            if not attempted:
+                attempts += 1
+            print(f"[combo-refresh] failed deck={deck_id}: {type(exc).__name__}", flush=True)
     return refreshed
 
 
@@ -123,29 +113,42 @@ def load_deck_combos(session: Session, deck_id: int) -> dict | None:
     row = session.query(DeckCombo).filter(DeckCombo.deck_id == deck_id).first()
     if row is None:
         return None
-    try:
-        return json.loads(row.payload)
-    except ValueError:
-        return None
+    return parse_cached_combos(row.payload)
 
 
-def deck_combo_status(session: Session, deck_id: int, rows: list) -> dict:
-    """Phase B read seam with the honesty signal: the persisted combos plus
-    whether they're STALE (deck's current fingerprint ≠ the persisted one —
-    i.e. the deck changed and the daemon hasn't caught up yet). ``rows`` is the
-    caller's already-loaded resolved deck rows (no extra row query).
+def deck_combo_status(session: Session, deck_id: int, rows=None, *, composition=None) -> dict:
+    """Read-only status: fresh, composition-stale, expired, malformed or missing.
 
-    Returns ``{"combos": dict|None, "computed_at": datetime|None, "stale": bool}``;
-    combos None = never computed (surfaces hide rather than show nothing-yet)."""
+    ``stale`` is the compatibility flag for any noncurrent evidence. Valid historical
+    payloads remain available; v5 consumes only the fresh state. No network here.
+    """
     row = session.query(DeckCombo).filter(DeckCombo.deck_id == deck_id).first()
     if row is None:
-        return {"combos": None, "computed_at": None, "stale": True}
-    try:
-        payload = json.loads(row.payload)
-    except ValueError:
-        payload = None
+        return {"combos": None, "computed_at": None, "stale": True, "state": "missing"}
+    if composition is None:
+        deck = session.get(Deck, deck_id)
+        composition = resolve_deck_composition(session, deck, deck.user_id, rows)
+    return combo_status_for_row(row, composition)
+
+
+def combo_status_for_row(row, composition):
+    if row is None:
+        return {"combos": None, "computed_at": None, "stale": True, "state": "missing"}
+    payload = parse_cached_combos(row.payload)
+    stale = row.fingerprint != composition.fingerprint or not composition.tracked
+    expired = evidence_expired(row.computed_at, utc_now())
+    valid = valid_combo_payload(
+        payload, None if stale else {n: q for n, _, q in composition.played}
+    )
     return {
-        "combos": payload,
+        "state": "malformed"
+        if not valid
+        else "stale"
+        if stale
+        else "expired"
+        if expired
+        else "fresh",
+        "combos": payload if valid else None,
         "computed_at": row.computed_at,
-        "stale": row.fingerprint != deck_combo_fingerprint(rows),
+        "stale": stale or expired or not valid,
     }

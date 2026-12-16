@@ -1,0 +1,10 @@
+{% macro commander_badge(deck_id, p) %}
+<span class="commander-summary">
+<a href="/decks/{{ deck_id }}/bracket" class="deck-bracket-chip bracket-{{ p.declared or p.floor or 0 }}{% if p.violation %} bracket-violation{% endif %}" data-commander-version="v5">
+  {% if p.declared %}B{{ p.declared }} · {{ p.declared_name }}{% else %}Undeclared{% endif %}
+  {% if p.floor %} · minimum {{ p.floor }} · {{ p.name }}{% else %} · assessment {{ p.state }}{% endif %}
+  {% if p.violation %} · Known declaration conflict{% endif %}
+</a>
+<span class="muted commander-summary-note">{% if p.floor == 2 %}Calculation baseline, not a downgrade recommendation. {% endif %}Partial assessment · evidence {{ p.state }}. Format legality is separate.</span>
+</span>
+{% endmacro %}

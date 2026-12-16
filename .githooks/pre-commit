@@ -1,3 +1,24 @@
 #!/bin/bash
-command -v pre-commit >/dev/null 2>&1 || { echo "pre-commit not on PATH — activate the venv"; exit 1; }
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+command -v ruff >/dev/null 2>&1 || { echo "Ruff missing; install requirements-dev.txt" >&2; exit 1; }
+command -v pre-commit >/dev/null 2>&1 || { echo "pre-commit not on PATH — activate the venv" >&2; exit 1; }
+
+# Validate the actual staged tree, not possibly different working-tree files.
+snapshot=$(mktemp -d)
+trap 'rm -rf -- "$snapshot"' EXIT
+git checkout-index --all --prefix="$snapshot/"
+(
+    cd "$snapshot"
+    expected=$(sed -n 's/^ruff==\([^[:space:]]*\)$/\1/p' requirements-dev.txt)
+    actual=$(ruff --version)
+    if [[ -z "$expected" || "$actual" != "ruff $expected" ]]; then
+        echo "Ruff version mismatch: expected ruff $expected, got $actual" >&2
+        exit 1
+    fi
+    ruff check .
+    ruff format --check .
+)
 pre-commit run

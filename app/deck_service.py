@@ -526,14 +526,20 @@ def add_auto_tags(row, suggested) -> bool:
 
 
 def get_card_legality(card, format_name: str) -> str | None:
-    """Return legality string for the given format, or None if unknown."""
+    """Return cached format legality, with the dated Commander unban overlay."""
+    from app.brackets.legality import commander_legality_override
+
+    if format_name:
+        override = commander_legality_override(card.name, format_name)
+        if override is not None:
+            return override
     if not card.legalities or not format_name:
         return None
     try:
         data = json.loads(card.legalities)
     except (json.JSONDecodeError, TypeError):
         return None
-    return data.get(format_name.lower())
+    return data.get(format_name.strip().lower()) if isinstance(data, dict) else None
 
 
 # Cards that opt out of the singleton rule in their own oracle text ("A deck can
@@ -1322,18 +1328,18 @@ def compute_deck_health(rows: list) -> dict:
     }
 
 
-def compute_deck_combos(all_rows: list) -> dict | None:
-    """Fetch win conditions from CommanderSpellbook for this deck.
-
-    #103 Phase A — ``None`` means the fetch FAILED (retry later); an empty deck
-    short-circuits to a genuine empty result without touching the network."""
+def compute_deck_combos(composition) -> dict | None:
+    """Fetch only canonical, tracked membership. Failure preserves cached evidence."""
     from app.spellbook import fetch_deck_combos
 
-    commander_names = [r.card.name for r in all_rows if r.card and r.role == "commander"]
-    main_names = [r.card.name for r in all_rows if r.card and r.role != "commander"]
-    if not main_names and not commander_names:
+    if not composition.tracked:
+        return None
+    commanders, main = [], []
+    for name, role, quantity in composition.played:
+        (commanders if role == "commander" else main).extend([name] * quantity)
+    if not main and not commanders:
         return {"included": []}
-    return fetch_deck_combos(main_names, commander_names)
+    return fetch_deck_combos(main, commanders)
 
 
 _CARE_ABOUT_PATTERNS = [
@@ -2268,30 +2274,56 @@ def list_decks(session: Session, user_id: int) -> list[Deck]:
     # (never estimated on the request path). Local import: combo_refresh_service
     # imports from this module, so top-level would cycle.
     from app.bracket_v2_service import gc_list_version
-    from app.combo_refresh_service import deck_combo_fingerprint
-    from app.models import DeckCombo
+    from app.brackets import presentation
+    from app.combo_freshness import estimate_needs_recovery
+    from app.combo_refresh_service import combo_status_for_row
+    from app.deck_composition import resolve_deck_composition
+    from app.models import DeckCombo, DeckCommander
 
     _deck_ids = [d.id for d in decks]
+    _v5 = presentation.active()
+    _snapshots, _intents = (
+        presentation.summary_maps(session, user_id, _deck_ids) if _v5 else ({}, {})
+    )
+    _identity = presentation.rules_identity() if _v5 else None
+    for deck in decks:
+        deck.commander_presentation = presentation.present(deck) if _v5 else None
     _est_map: dict[int, dict] = {}
-    _fp_map: dict[int, str] = {}
+    _combo_map: dict[int, DeckCombo] = {}
     # #123 — GC-list version participates in staleness alongside the decklist
     # fingerprint; one query for the whole render.
     _gc_ver = gc_list_version(session)
     if _deck_ids:
         _est_map = {
-            r[0]: {"final": r[1], "floor": r[2], "rules_version": r[3]}
+            r[0]: {
+                "final": r[1],
+                "floor": r[2],
+                "rules_version": r[3],
+                "generated_at": r[4],
+                "floor_bracket": r[2],
+                "final_bracket": r[1],
+            }
             for r in session.execute(
                 text(
-                    "SELECT deck_id, final_bracket, floor_bracket, rules_version "
+                    "SELECT deck_id, final_bracket, floor_bracket, rules_version, generated_at "
                     "FROM deck_bracket_estimates WHERE deck_id IN :ids"
                 ).bindparams(bindparam("ids", expanding=True)),
                 {"ids": _deck_ids},
             )
         }
-        _fp_map = {
-            dc.deck_id: dc.fingerprint
+        _combo_map = {
+            dc.deck_id: dc
             for dc in session.query(DeckCombo).filter(DeckCombo.deck_id.in_(_deck_ids))
         }
+
+    _anchors: dict[int, list[str]] = {}
+    if _deck_ids:
+        for deck_id, name in (
+            session.query(DeckCommander.deck_id, Card.name)
+            .join(Card, Card.id == DeckCommander.card_id)
+            .filter(DeckCommander.deck_id.in_(_deck_ids))
+        ):
+            _anchors.setdefault(deck_id, []).append(name)
 
     # #103 Phase C — the N+1 fix (pinned by tests/test_list_decks_golden.py).
     # The old loop ran 3-4 queries PER DECK (count / commanders / all-rows /
@@ -2364,11 +2396,21 @@ def list_decks(session: Session, user_id: int) -> list[Deck]:
             and deck.bracket_floor
             and deck.declared_bracket < deck.bracket_floor
         )
-        _fp = _fp_map.get(deck.id)
-        deck.bracket_stale = (
-            _fp is None
-            or _fp != deck_combo_fingerprint(_analytics_rows)
-            or bool(_est and _est.get("rules_version") != _gc_ver)
+        _canonical = resolve_deck_composition(
+            session, deck, user_id, _analytics_rows, anchors=_anchors.get(deck.id, [])
+        )
+        _status = combo_status_for_row(_combo_map.get(deck.id), _canonical)
+        if _v5:
+            deck.commander_presentation = presentation.from_snapshot(
+                deck,
+                _canonical,
+                _status,
+                _snapshots.get(deck.id),
+                _intents.get(deck.id, {}),
+                _identity,
+            )
+        deck.bracket_stale = _status["stale"] or estimate_needs_recovery(
+            _est, _status["computed_at"], _gc_ver
         )
 
         # issue: per-deck Total Value (own rows only — inbound variant shares
@@ -5511,7 +5553,13 @@ def delete_deck(
     otherwise be refused by the database (which is the constraint working, but a
     500 rather than a clean message).
     """
-    deck = get_deck(session, deck_id=deck_id, user_id=user_id)
+    # Account cleanup must include retired decks; normal deck operations continue
+    # to exclude them. Keep ownership scoping on both paths.
+    deck = (
+        session.query(Deck).filter(Deck.id == deck_id, Deck.user_id == user_id).first()
+        if hard
+        else get_deck(session, deck_id=deck_id, user_id=user_id)
+    )
     if not deck:
         return False
 
@@ -5578,6 +5626,13 @@ def delete_deck(
     # #47 just makes the load-then-delete path the common one.)
     session.expire(deck, ["goals"])
 
+    if hard:
+        for table in ("commander_evaluations", "commander_intents", "commander_legacy_archive"):
+            session.execute(text(f"DELETE FROM {table} WHERE deck_id = :d"), {"d": deck.id})
+    else:
+        from app.brackets.archive import archive_legacy
+
+        archive_legacy(session, deck.id)
     session.execute(text("DELETE FROM deck_bracket_findings WHERE deck_id = :d"), {"d": deck.id})
     session.execute(text("DELETE FROM deck_bracket_estimates WHERE deck_id = :d"), {"d": deck.id})
     # #103 Phase A — the deck's persisted combo row (CASCADE is PG-only

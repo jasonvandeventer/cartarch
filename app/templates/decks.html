@@ -1,3 +1,4 @@
+{% from "_commander_badge.html" import commander_badge %}
 {% extends "base.html" %}
 {% from "_macros.html" import mana_pips, editorial_eyebrow %}
 {% block content %}
@@ -91,16 +92,18 @@
             <h2 class="decks-featured-name">
               <a href="/decks/{{ featured.id }}">{{ featured.name }}</a>
             </h2>
-            <div class="decks-featured-meta">
+            <div class="decks-featured-meta{% if featured.commander_presentation %} commander-meta{% endif %}">
               {% if featured.color_identity %}
                 <span class="decks-featured-pips">{{ mana_pips(featured.color_identity) }}</span>
               {% endif %}
               <span class="decks-featured-fmt">{{ featured.format or 'Commander' }}</span>
               <span class="decks-featured-cards">{{ featured.card_count or 0 }} cards</span>
               <span class="decks-featured-value">· ${{ "%.2f" | format(featured.total_value or 0.0) }}</span>
-              {% if featured.bracket %}
+              {% if featured.commander_presentation %}
+                  {{ commander_badge(featured.id, featured.commander_presentation) }}
+                {% elif featured.bracket %}
                 <a href="/decks/{{ featured.id }}/bracket" class="deck-bracket-chip bracket-{{ featured.bracket }}{% if featured.bracket_violation %} bracket-violation{% endif %}"
-                   title="{% if featured.declared_bracket %}Declared Bracket {{ featured.declared_bracket }}{% else %}Undeclared — floor{% endif %}{% if featured.bracket_floor %} {{ featured.bracket_floor }}{% endif %}{% if featured.bracket_violation %} — declaration below the floor{% endif %}{% if featured.bracket_stale %} — deck changed since evaluation; refreshing automatically{% endif %}">B{{ featured.bracket }}{% if featured.bracket_violation %} ⚠{% endif %}{% if featured.bracket_stale %} <span class="deck-bracket-stale">⟳</span>{% endif %}</a>
+                   title="{% if featured.declared_bracket %}Declared Bracket {{ featured.declared_bracket }}{% else %}Undeclared — floor{% endif %}{% if featured.bracket_floor %} {{ featured.bracket_floor }}{% endif %}{% if featured.bracket_violation %} — declaration below the floor{% endif %}{% if featured.bracket_stale %} — evidence or assessment needs refresh; retrying automatically{% endif %}">B{{ featured.bracket }}{% if featured.bracket_violation %} ⚠{% endif %}{% if featured.bracket_stale %} <span class="deck-bracket-stale">⟳</span>{% endif %}</a>
               {% endif %}
               {% if featured.is_brew %}<span class="brew-badge" title="Brew deck — may contain cards you don't own">Brew</span>{% endif %}
             </div>
@@ -170,16 +173,18 @@
               <h3 class="decks-row-name">
                 <a href="/decks/{{ deck.id }}">{{ deck.name }}</a>
               </h3>
-              <div class="decks-row-meta">
+              <div class="decks-row-meta{% if deck.commander_presentation %} commander-meta{% endif %}">
                 {% if deck.color_identity %}
                   <span class="decks-row-pips">{{ mana_pips(deck.color_identity) }}</span>
                 {% endif %}
                 <span class="decks-row-fmt">{{ deck.format or 'Commander' }}</span>
                 <span class="decks-row-cards">· {{ deck.card_count or 0 }} cards</span>
                 <span class="decks-row-value">· ${{ "%.2f" | format(deck.total_value or 0.0) }}</span>
-                {% if deck.bracket %}
+                {% if deck.commander_presentation %}
+                  {{ commander_badge(deck.id, deck.commander_presentation) }}
+                {% elif deck.bracket %}
                   <a href="/decks/{{ deck.id }}/bracket" class="deck-bracket-chip bracket-{{ deck.bracket }}{% if deck.bracket_violation %} bracket-violation{% endif %}"
-                     title="{% if deck.declared_bracket %}Declared Bracket {{ deck.declared_bracket }}{% else %}Undeclared — floor{% endif %}{% if deck.bracket_floor %} {{ deck.bracket_floor }}{% endif %}{% if deck.bracket_violation %} — declaration below the floor{% endif %}{% if deck.bracket_stale %} — deck changed since evaluation; refreshing automatically{% endif %}">B{{ deck.bracket }}{% if deck.bracket_violation %} ⚠{% endif %}{% if deck.bracket_stale %} <span class="deck-bracket-stale">⟳</span>{% endif %}</a>
+                     title="{% if deck.declared_bracket %}Declared Bracket {{ deck.declared_bracket }}{% else %}Undeclared — floor{% endif %}{% if deck.bracket_floor %} {{ deck.bracket_floor }}{% endif %}{% if deck.bracket_violation %} — declaration below the floor{% endif %}{% if deck.bracket_stale %} — evidence or assessment needs refresh; retrying automatically{% endif %}">B{{ deck.bracket }}{% if deck.bracket_violation %} ⚠{% endif %}{% if deck.bracket_stale %} <span class="deck-bracket-stale">⟳</span>{% endif %}</a>
                 {% endif %}
                 {% if deck.is_brew %}<span class="brew-badge" title="Brew deck — may contain cards you don't own">Brew</span>{% endif %}
               </div>

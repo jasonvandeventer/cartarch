@@ -204,7 +204,9 @@ def test_list_update_refloors_via_daemon_without_network(db, monkeypatch):
     db.add(
         DeckCombo(
             deck_id=deck.id,
-            fingerprint=crs.deck_combo_fingerprint(rows),
+            fingerprint=crs.deck_combo_fingerprint(
+                crs.resolve_deck_composition(db, deck, deck.user_id, rows)
+            ),
             payload='{"included": []}',
         )
     )
@@ -216,7 +218,8 @@ def test_list_update_refloors_via_daemon_without_network(db, monkeypatch):
 
     monkeypatch.setattr("app.spellbook.fetch_deck_combos", _boom)
 
-    # fresh list + fresh fingerprint -> daemon does nothing
+    # The estimate predates the new cache: recover locally once, then no work.
+    assert crs.refresh_stale_deck_combos(db) == 1
     assert crs.refresh_stale_deck_combos(db) == 0
 
     # the official list adds a card this deck plays -> floors go stale

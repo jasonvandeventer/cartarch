@@ -1,0 +1,152 @@
+{
+  "schema_version": 1,
+  "ruleset_id": "2026-12-14",
+  "game_changer_list_version": "2026-12-14",
+  "source": "https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026",
+  "legality_source": "https://magic.wizards.com/en/news/announcements/commander-banned-and-restricted-december-14-2026",
+  "brackets": [
+    {
+      "bracket": 1,
+      "name": "Exhibition",
+      "max_game_changers": 0,
+      "max_permanent_fast_mana_game_changers": 0,
+      "allows_intentional_two_card_combos": false,
+      "allows_intended_multiple_extra_turns": false,
+      "allows_mass_land_denial": false,
+      "approximate_setup_turns_before_losing": 9
+    },
+    {
+      "bracket": 2,
+      "name": "Battlecruiser",
+      "max_game_changers": 0,
+      "max_permanent_fast_mana_game_changers": 0,
+      "allows_intentional_two_card_combos": false,
+      "allows_intended_multiple_extra_turns": false,
+      "allows_mass_land_denial": false,
+      "approximate_setup_turns_before_losing": 8
+    },
+    {
+      "bracket": 3,
+      "name": "Clash",
+      "max_game_changers": 3,
+      "max_permanent_fast_mana_game_changers": 0,
+      "allows_intentional_two_card_combos": false,
+      "allows_intended_multiple_extra_turns": false,
+      "allows_mass_land_denial": false,
+      "approximate_setup_turns_before_losing": 7
+    },
+    {
+      "bracket": 4,
+      "name": "High-Power",
+      "max_game_changers": 6,
+      "max_permanent_fast_mana_game_changers": 3,
+      "allows_intentional_two_card_combos": true,
+      "allows_intended_multiple_extra_turns": true,
+      "allows_mass_land_denial": false,
+      "approximate_setup_turns_before_losing": 5
+    },
+    {
+      "bracket": 5,
+      "name": "Unlimited",
+      "max_game_changers": null,
+      "max_permanent_fast_mana_game_changers": null,
+      "allows_intentional_two_card_combos": true,
+      "allows_intended_multiple_extra_turns": true,
+      "allows_mass_land_denial": true,
+      "approximate_setup_turns_before_losing": null
+    }
+  ],
+  "game_changers": {
+    "disruption": [
+      "Aura Shards",
+      "Braids, Cabal Minion",
+      "Cyclonic Rift",
+      "Drannith Magistrate",
+      "Farewell",
+      "Fierce Guardianship",
+      "Force of Will",
+      "Glacial Chasm",
+      "Grand Arbiter Augustin IV",
+      "Humility",
+      "Narset, Parter of Veils",
+      "Notion Thief",
+      "Opposition Agent",
+      "Orcish Bowmasters",
+      "Teferi's Protection",
+      "Tergrid, God of Fright",
+      "The Tabernacle at Pendrell Vale"
+    ],
+    "tutors": [
+      "Crop Rotation",
+      "Demonic Consultation",
+      "Demonic Tutor",
+      "Enlightened Tutor",
+      "Entomb",
+      "Gamble",
+      "Gifts Ungiven",
+      "Imperial Seal",
+      "Intuition",
+      "Mystical Tutor",
+      "Natural Order",
+      "Survival of the Fittest",
+      "Tainted Pact",
+      "Vampiric Tutor",
+      "Worldly Tutor"
+    ],
+    "resource_advantage": [
+      "Bolas's Citadel",
+      "Field of the Dead",
+      "Griselbrand",
+      "Jeska's Will",
+      "Mana Drain",
+      "Necropotence",
+      "Rhystic Study",
+      "Seedborn Muse",
+      "Smothering Tithe",
+      "Sylvan Primordial",
+      "The One Ring"
+    ],
+    "permanent_fast_mana": [
+      "Ancient Tomb",
+      "Chrome Mox",
+      "Gaea's Cradle",
+      "Gemstone Caverns",
+      "Grim Monolith",
+      "Lion's Eye Diamond",
+      "Mana Vault",
+      "Mishra's Workshop",
+      "Mox Amber",
+      "Mox Diamond",
+      "Mox Opal",
+      "Serra's Sanctum"
+    ],
+    "combo_pieces": [
+      "Ad Nauseam",
+      "Displacer Kitten",
+      "Thassa's Oracle",
+      "Underworld Breach"
+    ]
+  },
+  "added": [
+    "Griselbrand",
+    "Sylvan Primordial",
+    "Entomb",
+    "Demonic Consultation",
+    "Tainted Pact",
+    "Displacer Kitten",
+    "Mana Drain",
+    "Mox Opal",
+    "Mox Amber",
+    "Gemstone Caverns"
+  ],
+  "removed": [
+    "Biorhythm",
+    "Coalition Victory",
+    "Consecrated Sphinx",
+    "Panoptic Mirror"
+  ],
+  "unbanned": [
+    "Griselbrand",
+    "Sylvan Primordial"
+  ]
+}

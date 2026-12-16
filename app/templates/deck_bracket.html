@@ -27,8 +27,104 @@
     </section>
   {% endif %}
 
-  {% set floor = bracket_v2.floor_bracket if bracket_v2 else none %}
-  {% set violation = deck.declared_bracket and floor and deck.declared_bracket < floor %}
+  {% if commander_preview %}
+    {% set p = commander_preview %}
+    <section class="panel bracket-v2-panel" id="commander-preview">
+      <h3 class="panel-title">{{ "Commander bracket assessment" if commander_active else "December 2026 bracket preview" }}</h3>
+      <p class="muted">{% if not commander_active %}Experimental assessment, not the active bracket. {% endif %}Brackets describe matchmaking expectations, not format legality.</p>
+      {% if p.result.floor is not none %}
+        <p><strong>Supported restriction floor: Bracket {{ p.result.floor }} · {{ p.tiers[p.result.floor - 1].name }}</strong></p>
+        {% if p.result.floor == 2 %}<p>Bracket 2 is the calculation baseline, not a recommendation to downgrade. Exhibition suitability requires table context; this baseline alone does not establish a declaration conflict.</p>{% endif %}
+        <ul aria-label="Reasons for the supported minimum">
+          {% for f in p.result.findings if f.floor %}
+            <li>{{ f.code|replace("_", " ")|capitalize }}{% if f.cards %}: {{ f.cards|join(", ") }}{% endif %} · Bracket {{ f.floor }}+</li>
+          {% endfor %}
+        </ul>
+        <p>Current declaration: {{ deck.declared_bracket or "undeclared" }}. Compatibility: {{ p.dimensions.declared_bracket }}.</p>
+        {% if p.dimensions.declared_bracket == "known conflict" %}<p><strong>Your existing declaration conflicts with this assessment. It has not been changed.</strong></p>{% endif %}
+        {% if p.result.findings|selectattr("code", "equalto", "extra_turn_answer_conflict")|list %}<p>Your extra-turn answer conflicts with multiple flat effects or an effect granting multiple turns. The supported floor still applies.</p>{% endif %}
+        {% if p.result.findings|selectattr("code", "equalto", "land_denial_answer_conflict")|list %}<p>Your land-denial answer conflicts with a confirmed land-denial effect. The supported floor still applies.</p>{% endif %}
+      {% else %}
+        <p>Deck contents are not tracked; no bracket floor is available.</p>
+      {% endif %}
+      <p>Combo evidence: <strong>{{ p.combo_state }}</strong>. Fresh means matching composition and age within the configured freshness window, not exhaustive discovery.</p>
+      {% if p.result.complete %}
+        <p><strong>Supported restriction assessment complete.</strong> This includes owner answers; it is not verification of legality, power level, speed, or Exhibition eligibility.</p>
+      {% else %}
+        <p><strong>Assessment incomplete.</strong> The supported minimum remains useful. No detected restriction is not proof that none exists.</p>
+      {% endif %}
+      <dl aria-label="Owner-confirmed intent">
+        {% for key, label in [("combo", "Intentional two-card combo"), ("extra_turns", "Multiple extra turns"), ("land_denial", "Mass land denial")] %}
+          <dt>{{ label }}</dt><dd>{{ "Yes, owner confirmed" if p.intent.get(key) is sameas true else "No, owner confirmed" if p.intent.get(key) is sameas false else "Unknown / not reviewed" }}</dd>
+        {% endfor %}
+      </dl>
+      <p>No card-by-card classification is required. Review material interaction candidates; ordinary cards outside the reviewed corpus are not restriction findings.</p>
+      <details id="commander-interactions">
+        <summary>Interaction candidates and reviewed context</summary>
+        <p>Two-card candidates require an infinite or game-winning outcome and owner review. Finite amplification, incidental combinations and multi-card engines are not automatically intentional two-card combos. These notes assume their stated prerequisites; they are not complete game-state proofs.</p>
+        {% if p.combo_candidates %}<p>Infinite or game-winning two-card candidates: {{ p.combo_candidates|join("; ") }}</p>{% endif %}
+        {% for kind, combos in p.combo_outcomes.items() if combos %}<p>{{ kind|replace("_", " ")|capitalize }} outcomes: {{ combos|join("; ") }}. Prerequisites still apply.</p>{% endfor %}
+        {% if p.contextual_combos %}<p>Contextual interactions (finite, conditional, unknown, or multi-card; review needed): {{ p.contextual_combos|join("; ") }}</p>{% endif %}
+        {% for chain in p.reviewed_interactions.chains %}
+          <article><h4>{{ chain.cards|join(" + ") }}</h4><p>{{ chain.classification|capitalize }}</p><p><strong>Required setup:</strong> {{ chain.prerequisites }}</p><p>{{ chain.explanation }}</p></article>
+        {% endfor %}
+        {% if p.flat_turns %}<p>Flat extra-turn effects: {{ p.flat_turns|join(", ") }}. Multiple effects raise the expected minimum.</p>{% endif %}
+        {% if p.turn_candidates %}<p>Extra-turn candidates: {{ p.turn_candidates|join(", ") }}</p>{% endif %}
+        {% if p.denial_candidates %}<p>Land denial candidates: {{ p.denial_candidates|join(", ") }}</p>{% endif %}
+        {% if p.reviewed_evidence.recursion %}<p>Reviewed recurrence effects: {{ p.reviewed_evidence.recursion|join(", ") }}. Costs, timing and repeatability still need context.</p>{% endif %}
+        {% if p.reviewed_evidence.conditional_turn %}<p>Conditional extra-turn effects: {{ p.reviewed_evidence.conditional_turn|join(", ") }}. These do not automatically establish intent to take multiple turns.</p>{% endif %}
+        <details><summary>Spellbook steps, outcomes and prerequisites ({{ p.interaction_details|length }})</summary>
+          {% for interaction in p.interaction_details %}
+            <article><h4>{{ interaction.cards|join(" + ") }}</h4>
+              <p>Outcome labels: {{ interaction.outcomes|join("; ") or "Unknown" }}.</p>
+              <p>Physical quantities: {{ interaction.quantities or "Not retained in this cache" }}. Additional templates: {{ "Unknown" if interaction.requires_templates is none else "Required" if interaction.requires_templates else "None reported" }}.</p>
+              <p>Setup: {{ interaction.prerequisites }} {{ interaction.notable_prerequisites if interaction.notable_prerequisites is not none else "Notable prerequisites were not retained in this cache; do not assume none." }}</p>
+              <p>Mana: {{ interaction.mana_needed or "None reported; other prerequisites still apply" }}.</p>
+              {% if interaction.card_states is not none %}
+                <ul>{% for state in interaction.card_states %}<li>{{ state.card }}: zones {{ state.zones|join(", ") }}; {{ state.battlefield }} {{ state.graveyard }} {{ state.exile }} {{ state.library }}{% if state.commander %}; must be commander{% endif %}</li>{% endfor %}</ul>
+                <p class="muted">Zones: H hand, B battlefield, G graveyard, E exile, L library, C command zone.</p>
+              {% else %}<p>Initial card states were not retained in this cache.</p>{% endif %}
+              <p class="text-prewrap">{{ interaction.description }}</p>
+            </article>
+          {% endfor %}
+        </details>
+        <details><summary>Reviewed card conditions ({{ p.reviewed_interactions.cards|length }})</summary>
+          <ul>{% for card in p.reviewed_interactions.cards %}<li><a href="{{ card.source }}" rel="noopener noreferrer">{{ card.name }}</a>: {{ card.note }}</li>{% endfor %}</ul>
+        </details>
+      </details>
+      <details id="commander-evidence">
+        <summary>Evidence and limitations</summary>
+        <table aria-label="Assessment dimensions">
+          <thead><tr><th scope="col">Assessment dimension</th><th scope="col">Evidence state</th></tr></thead>
+          <tbody>{% for dimension, state in p.dimensions.items() %}<tr><th scope="row">{{ dimension|replace("_", " ")|capitalize }}</th><td>{{ state|capitalize }}</td></tr>{% endfor %}</tbody>
+        </table>
+        <p>These states are independent. A partial assessment can identify a known declaration conflict; no known conflict does not certify compatibility or format legality.</p>
+        <p>Game Changers: {{ p.result.game_changers|length }} · Permanent fast mana: {{ p.result.permanent_fast_mana|length }}</p>
+        <p>{{ p.coverage_summary.reviewed_card_contexts }} reviewed card contexts and {{ p.coverage_summary.reviewed_chains }} reviewed chains apply. This is selected evidence, not a coverage percentage or proof of all possible interactions.</p>
+        <ul>{% for limitation in p.result.limitations %}<li>{{ limitation }}</li>{% endfor %}</ul>
+        {% if p.unsupported_cards %}<details><summary>Cards outside bounded interaction coverage ({{ p.unsupported_cards|length }})</summary><p>This is a coverage limitation, not a restriction finding or a questionnaire.</p><p>{{ p.unsupported_cards|join(", ") }}</p></details>{% endif %}
+        <p>Format legality is separate: bracket classification does not verify deck size, singleton, color identity, commander eligibility or banned cards. Consult the deck's legality findings separately.</p>
+      </details>
+      {% if p.result.floor is not none %}
+        <details id="commander-owner-answers"><summary>Review owner answers</summary>
+          <p>Unknown is not No. Answer for interactions you built the deck to use, including planned extra-turn recurrence. Answers are tied to the current composition. No answer is inferred from the number of detected variants.</p>
+          <form action="/decks/{{ deck.id }}/bracket/preview" method="post">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="composition" value="{{ p.composition }}">
+            {% for key, question in [("combo", "Do you intend to use an infinite or game-winning two-card combo?"), ("extra_turns", "Do you intend to take multiple extra turns?"), ("land_denial", "Does this deck employ mass land denial?")] %}
+              <label>{{ question }}<select name="{{ key }}"><option value="" {% if p.intent.get(key) is none %}selected{% endif %}>Unknown / not reviewed</option><option value="yes" {% if p.intent.get(key) is sameas true %}selected{% endif %}>Yes</option><option value="no" {% if p.intent.get(key) is sameas false %}selected{% endif %}>No</option></select></label>
+            {% endfor %}
+            <button type="submit">Save intent and evaluate</button>
+          </form>
+        </details>
+        {% if p.saved %}<p class="muted">Last saved assessment: {{ p.saved.generated_at }}{% if p.saved.input_fingerprint != p.fingerprint %} · outdated{% endif %}</p>{% endif %}
+      {% endif %}
+      <p class="muted">Ruleset {{ p.result.ruleset_id }} · Engine {{ p.result.engine_version }}. Owner answers cannot override confirmed mechanical restrictions. Discuss expectations with your table.</p>
+    </section>
+  {% endif %}
+
+  {% set floor = commander_presentation.floor if commander_active else bracket_v2.floor_bracket if bracket_v2 else none %}
+  {% set violation = commander_presentation.violation if commander_active else deck.declared_bracket and floor and deck.declared_bracket < floor %}
 
   <section class="panel bracket-v2-panel">
     <h3 class="panel-title">Declared bracket</h3>
@@ -50,7 +146,7 @@
             Declare:
             <select name="declared_bracket">
               <option value="">— undeclared —</option>
-              {% for b, lbl in [(1, "1 · Exhibition"), (2, "2 · Core"), (3, "3 · Upgraded"), (4, "4 · Optimized"), (5, "5 · cEDH")] %}
+              {% for b, lbl in bracket_options %}
                 <option value="{{ b }}" {% if deck.declared_bracket == b %}selected{% endif %}>{{ lbl }}</option>
               {% endfor %}
             </select>
@@ -61,6 +157,7 @@
     </div>
   </section>
 
+  {% if not commander_active %}
   {% if violation %}
     <section class="panel bracket-violation-panel">
       <h3 class="panel-title">⚠ Declaration below the floor</h3>
@@ -71,7 +168,7 @@
       </p>
       <ul class="bracket-v2-findings">
         {% for f in bracket_v2.floor_findings %}
-          <li class="bracket-v2-finding bracket-v2-{{ f.severity }}">{{ f.message }}</li>
+          <li class="bracket-v2-finding bracket-v2-{{ f.severity }}">{{ f.display_message|default(f.message) }}</li>
         {% endfor %}
       </ul>
     </section>
@@ -91,7 +188,7 @@
           {% for f in bracket_v2.floor_findings %}
             <li class="bracket-v2-finding bracket-v2-{{ f.severity }}">
               <span class="bracket-v2-sev-icon">{% if f.severity == 'critical' %}⛔{% else %}⚠️{% endif %}</span>
-              {{ f.message }}
+              {{ f.display_message|default(f.message) }}
             </li>
           {% endfor %}
         </ul>
@@ -116,7 +213,7 @@
                 <span class="bracket-v2-sev-icon">
                   {% if f.severity == 'critical' %}⛔{% elif f.severity == 'warning' %}⚠️{% else %}ℹ️{% endif %}
                 </span>
-                {{ f.message }}
+                {{ f.display_message|default(f.message) }}
               </li>
             {% endfor %}
           </ul>
@@ -137,5 +234,11 @@
         <button type="submit">Run Evaluation</button>
       </form>
     </section>
+  {% endif %}
+  {% else %}
+    <form action="/decks/{{ deck.id }}/bracket/refresh" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit">Save current local assessment</button>
+    </form>
   {% endif %}
 {% endblock %}

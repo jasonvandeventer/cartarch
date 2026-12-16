@@ -355,6 +355,10 @@ def delete_user(
         # references this user or their decks.
         deck_service.delete_deck(session, deck_id_, user_id, commit=False, hard=True)
 
+    # Production sessions disable autoflush. Apply queued deck/location deletes
+    # before the bulk location cleanup below, while retaining one transaction.
+    session.flush()
+
     # (3) Token inventory → delete_token each (nulls deck_token_requirements.
     # token_inventory_id; the decks' own requirements are already gone). BEFORE the
     # StorageLocation delete so token_inventory.storage_location_id never dangles.

@@ -105,7 +105,7 @@
         Combos
         <span class="combos-asof muted">per Commander Spellbook · as of {{ combo_status.computed_at | format_local_datetime("%-d %b %Y") if combo_status.computed_at else '—' }}</span>
         {% if combo_status.stale %}
-          <span class="combos-stale-chip" title="The decklist changed since these combos were computed — they refresh automatically within a few minutes.">deck changed · refreshing</span>
+          <span class="combos-stale-chip" title="Historical combo evidence is not current. Automatic refresh will retry; upstream availability may delay it.">{{ "deck changed" if combo_status.state == "stale" else "evidence expired" }} · refreshing</span>
         {% endif %}
       </h3>
       {% if _included %}

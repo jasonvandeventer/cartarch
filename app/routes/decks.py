@@ -28,6 +28,12 @@ from app.bracket_v2_service import (
     load_persisted_estimate,
     persist_estimate,
 )
+from app.brackets import presentation
+from app.brackets.evaluator import load_ruleset
+from app.brackets.intent import save_intent
+from app.brackets.repository import latest_evaluation
+from app.brackets.shadow import prepare_evaluation, shadow_evaluate
+from app.combo_freshness import estimate_needs_recovery
 from app.combo_refresh_service import deck_combo_status, load_deck_combos
 from app.db import DATA_DIR
 from app.deck_service import (
@@ -901,7 +907,7 @@ def deck_detail_page(
             _cs = (
                 deck_combo_status(session, deck.id, all_deck_rows)
                 if all_deck_rows
-                else {"stale": True}
+                else {"stale": True, "computed_at": None}
             )
             bracket_badge = {
                 "declared": deck.declared_bracket,
@@ -911,8 +917,24 @@ def deck_detail_page(
                 ),
                 # #123 — stale also when the GC list moved since evaluation
                 "stale": _cs["stale"]
-                or bool(_est and _est["rules_version"] != gc_list_version(session)),
+                or estimate_needs_recovery(_est, _cs["computed_at"], gc_list_version(session)),
             }
+
+    commander_presentation = None
+    if deck and presentation.active():
+        from app.deck_composition import resolve_deck_composition
+
+        canonical = resolve_deck_composition(session, deck, current_user.id, all_deck_rows)
+        snapshots, intents = presentation.summary_maps(session, current_user.id, [deck.id])
+        status = deck_combo_status(session, deck.id, composition=canonical)
+        commander_presentation = presentation.from_snapshot(
+            deck,
+            canonical,
+            status,
+            snapshots.get(deck.id),
+            intents.get(deck.id, {}),
+            presentation.rules_identity(),
+        )
 
     # v3.27.9: bracket_v2 estimator no longer runs on the request path. The
     # bracket display rolled up to "untrusted" pending a dedicated analytics
@@ -1045,6 +1067,7 @@ def deck_detail_page(
             "deck_total_cards": total_cards if deck else 0,
             "bracket_v2": bracket_v2,
             "bracket_badge": bracket_badge,
+            "commander_presentation": commander_presentation,
             "token_requirements": _token_requirements,
             "token_inventory_options": (list_tokens(session, current_user.id) if deck else []),
             # v3.30.9 — auto-detected tokens NOT yet tracked, read from the
@@ -2331,6 +2354,16 @@ def decks_intent(
     return RedirectResponse(url=dest, status_code=303)
 
 
+def _commander_preview_enabled() -> bool:
+    return presentation.shadow_enabled()
+
+
+def _parse_commander_intent(value: str) -> bool | None:
+    if value not in ("", "yes", "no"):
+        raise HTTPException(status_code=400, detail="Invalid intent answer")
+    return {"": None, "yes": True, "no": False}[value]
+
+
 @router.get("/decks/{deck_id}/bracket")
 def deck_bracket_page(
     request: Request,
@@ -2347,6 +2380,12 @@ def deck_bracket_page(
     if not deck:
         raise HTTPException(status_code=404, detail="Deck not found")
     estimate = load_persisted_estimate(session, deck.id)
+    preview = None
+    if _commander_preview_enabled():
+        preview = prepare_evaluation(session, deck.id, current_user.id)
+        if preview is not None:
+            preview["saved"] = latest_evaluation(session, deck.id, current_user.id)
+            preview["tiers"] = load_ruleset()["brackets"]
     return render(
         request,
         "deck_bracket.html",
@@ -2354,10 +2393,49 @@ def deck_bracket_page(
             "title": f"Bracket · {deck.name}",
             "deck": deck,
             "bracket_v2": estimate,
+            "commander_preview": preview,
+            "commander_active": presentation.active(),
+            "bracket_options": presentation.tier_options(),
+            "commander_presentation": presentation.from_prepared(deck, preview)
+            if preview
+            else None,
             "refresh_error": bool(refresh_error),
             "current_user": current_user,
         },
     )
+
+
+@router.post("/decks/{deck_id}/bracket/preview")
+def commander_bracket_preview(
+    deck_id: int,
+    composition: str = Form(...),
+    combo: str = Form(""),
+    extra_turns: str = Form(""),
+    land_denial: str = Form(""),
+    session: Session = Depends(get_db_session),
+    current_user: User = Depends(get_current_user),
+    _: None = CsrfRequired,
+):
+    if not _commander_preview_enabled():
+        raise HTTPException(status_code=404, detail="Not found")
+    deck = get_deck(session, deck_id=deck_id, user_id=current_user.id)
+    if deck is None or not deck.contents_tracked or deck.storage_location_id is None:
+        raise HTTPException(status_code=404, detail="Deck not found")
+    prepared = prepare_evaluation(session, deck.id, current_user.id)
+    if prepared is None or prepared["composition"] != composition:
+        raise HTTPException(status_code=409, detail="Deck changed; review the current composition")
+    save_intent(
+        session,
+        deck.id,
+        current_user.id,
+        composition,
+        combo=_parse_commander_intent(combo),
+        extra_turns=_parse_commander_intent(extra_turns),
+        land_denial=_parse_commander_intent(land_denial),
+    )
+    shadow_evaluate(session, deck.id, current_user.id)
+    session.commit()
+    return RedirectResponse(url=f"/decks/{deck_id}/bracket", status_code=303)
 
 
 @router.post("/decks/{deck_id}/declare-bracket")
@@ -2407,6 +2485,10 @@ def deck_bracket_refresh(
     if not deck:
         raise HTTPException(status_code=404, detail="Deck not found")
     try:
+        if presentation.active():
+            shadow_evaluate(session, deck.id, current_user.id)
+            session.commit()
+            return RedirectResponse(url=f"/decks/{deck_id}/bracket", status_code=303)
         # #121 — the floor's two-card-combo input comes from the PERSISTED
         # combo payload (a local read; the daemon owns the Spellbook network
         # call, so re-eval stays "local-only and fast").
@@ -2414,6 +2496,7 @@ def deck_bracket_refresh(
         estimate = estimate_bracket_v2(session, deck, current_user.id, combos=combos)
         persist_estimate(session, deck.id, estimate)
     except Exception as exc:  # noqa: BLE001 — surface a banner, never 500 the page
+        session.rollback()
         print(f"[bracket_v2] refresh failed deck={deck.id}: {exc}", flush=True)
         return RedirectResponse(url=f"/decks/{deck_id}/bracket?refresh_error=1", status_code=303)
     return RedirectResponse(url=f"/decks/{deck_id}/bracket", status_code=303)

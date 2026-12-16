@@ -1,0 +1,262 @@
+[
+  {
+    "name": "exhibition",
+    "cards": [],
+    "expected_floor": 2,
+    "declared": 1,
+    "complete": true,
+    "conflict": false
+  },
+  {
+    "name": "low-power",
+    "cards": [],
+    "expected_floor": 2,
+    "complete": true
+  },
+  {
+    "name": "game-changers-1",
+    "cards": [
+      "Aura Shards"
+    ],
+    "expected_floor": 3
+  },
+  {
+    "name": "game-changers-2",
+    "cards": [
+      "Aura Shards",
+      "Braids, Cabal Minion"
+    ],
+    "expected_floor": 3
+  },
+  {
+    "name": "game-changers-3",
+    "cards": [
+      "Aura Shards",
+      "Braids, Cabal Minion",
+      "Cyclonic Rift"
+    ],
+    "expected_floor": 3
+  },
+  {
+    "name": "game-changers-4",
+    "cards": [
+      "Aura Shards",
+      "Braids, Cabal Minion",
+      "Cyclonic Rift",
+      "Drannith Magistrate"
+    ],
+    "expected_floor": 4
+  },
+  {
+    "name": "game-changers-5",
+    "cards": [
+      "Aura Shards",
+      "Braids, Cabal Minion",
+      "Cyclonic Rift",
+      "Drannith Magistrate",
+      "Farewell"
+    ],
+    "expected_floor": 4
+  },
+  {
+    "name": "game-changers-6",
+    "cards": [
+      "Aura Shards",
+      "Braids, Cabal Minion",
+      "Cyclonic Rift",
+      "Drannith Magistrate",
+      "Farewell",
+      "Fierce Guardianship"
+    ],
+    "expected_floor": 4
+  },
+  {
+    "name": "game-changers-7",
+    "cards": [
+      "Aura Shards",
+      "Braids, Cabal Minion",
+      "Cyclonic Rift",
+      "Drannith Magistrate",
+      "Farewell",
+      "Fierce Guardianship",
+      "Force of Will"
+    ],
+    "expected_floor": 5
+  },
+  {
+    "name": "fast-mana-one",
+    "cards": [
+      "Ancient Tomb"
+    ],
+    "expected_floor": 4
+  },
+  {
+    "name": "fast-mana-four",
+    "cards": [
+      "Ancient Tomb",
+      "Chrome Mox",
+      "Mana Vault",
+      "Mox Diamond"
+    ],
+    "expected_floor": 5
+  },
+  {
+    "name": "intentional-infinite",
+    "cards": [
+      "Piece A",
+      "Piece B"
+    ],
+    "expected_floor": 4,
+    "outcome": "Infinite damage",
+    "combo_intent": true,
+    "complete": true
+  },
+  {
+    "name": "incidental-infinite",
+    "cards": [
+      "Piece A",
+      "Piece B"
+    ],
+    "expected_floor": 2,
+    "outcome": "Infinite damage",
+    "complete": true
+  },
+  {
+    "name": "finite-interaction",
+    "cards": [
+      "Piece A",
+      "Piece B"
+    ],
+    "expected_floor": 2,
+    "outcome": "Near-infinite damage"
+  },
+  {
+    "name": "unknown-interaction",
+    "cards": [
+      "Piece A",
+      "Piece B"
+    ],
+    "expected_floor": 2,
+    "outcome": "Unknown mechanism"
+  },
+  {
+    "name": "three-card-engine",
+    "cards": [
+      "Piece A",
+      "Piece B",
+      "Piece C"
+    ],
+    "expected_floor": 2,
+    "outcome": "Infinite damage"
+  },
+  {
+    "name": "conditional-turn",
+    "cards": [
+      "Ral Zarek"
+    ],
+    "expected_floor": 2,
+    "complete": true
+  },
+  {
+    "name": "turn-recursion",
+    "cards": [
+      "Time Warp",
+      "Eternal Witness"
+    ],
+    "expected_floor": 2
+  },
+  {
+    "name": "repeated-turns",
+    "cards": [
+      "Time Warp",
+      "Time Stretch"
+    ],
+    "expected_floor": 4,
+    "conflict": true,
+    "declared": 2
+  },
+  {
+    "name": "land-denial",
+    "cards": [
+      "Sunder"
+    ],
+    "expected_floor": 5,
+    "conflict": true,
+    "declared": 2
+  },
+  {
+    "name": "evidence-missing",
+    "cards": [
+      "Sunder"
+    ],
+    "expected_floor": 5,
+    "cache": "missing",
+    "declared": 2,
+    "conflict": true
+  },
+  {
+    "name": "evidence-malformed",
+    "cards": [
+      "Sunder"
+    ],
+    "expected_floor": 5,
+    "cache": "malformed",
+    "declared": 2,
+    "conflict": true
+  },
+  {
+    "name": "evidence-stale",
+    "cards": [
+      "Sunder"
+    ],
+    "expected_floor": 5,
+    "cache": "stale",
+    "declared": 2,
+    "conflict": true
+  },
+  {
+    "name": "evidence-expired",
+    "cards": [
+      "Sunder"
+    ],
+    "expected_floor": 5,
+    "cache": "expired",
+    "declared": 2,
+    "conflict": true
+  },
+  {
+    "name": "partner-shared",
+    "cards": [
+      "Sunder"
+    ],
+    "expected_floor": 5,
+    "partners": true,
+    "shared": true,
+    "declared": 2,
+    "conflict": true
+  },
+  {
+    "name": "untracked",
+    "cards": [
+      "Sunder"
+    ],
+    "expected_floor": null,
+    "tracked": false
+  },
+  {
+    "name": "incomplete",
+    "cards": [
+      "Sunder"
+    ],
+    "expected_floor": 5,
+    "incomplete": true,
+    "declared": 2,
+    "conflict": true
+  },
+  {
+    "name": "owner-intent-unknown",
+    "cards": [],
+    "expected_floor": 2,
+    "unknown": true
+  }
+]

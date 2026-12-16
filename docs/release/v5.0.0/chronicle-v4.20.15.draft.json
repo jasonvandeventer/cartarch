@@ -1,0 +1,10 @@
+{
+  "version": "4.20.15",
+  "date": "OWNER_APPROVED_RELEASE_DATE",
+  "added": [],
+  "refined": [],
+  "resolved": [
+    "Account deletion includes retired decks and flushes queued deck cleanup within the existing transaction before location cleanup."
+  ],
+  "archivist_note": "Provisional rollback candidate: only the account-cleanup corrections are backported from the Commander modernization."
+}

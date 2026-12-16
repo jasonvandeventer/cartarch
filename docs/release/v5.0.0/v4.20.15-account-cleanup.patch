@@ -1,0 +1,34 @@
+diff --git a/app/deck_service.py b/app/deck_service.py
+index 4e2f19723..55951b096 100644
+--- a/app/deck_service.py
++++ b/app/deck_service.py
+@@ -5553,7 +5553,13 @@ def delete_deck(
+     otherwise be refused by the database (which is the constraint working, but a
+     500 rather than a clean message).
+     """
+-    deck = get_deck(session, deck_id=deck_id, user_id=user_id)
++    # Account cleanup must include retired decks; normal deck operations continue
++    # to exclude them. Keep ownership scoping on both paths.
++    deck = (
++        session.query(Deck).filter(Deck.id == deck_id, Deck.user_id == user_id).first()
++        if hard
++        else get_deck(session, deck_id=deck_id, user_id=user_id)
++    )
+     if not deck:
+         return False
+
+diff --git a/app/routes/admin.py b/app/routes/admin.py
+index 994910fb6..64c4d6ee9 100644
+--- a/app/routes/admin.py
++++ b/app/routes/admin.py
+@@ -355,6 +355,10 @@ def delete_user(
+         # references this user or their decks.
+         deck_service.delete_deck(session, deck_id_, user_id, commit=False, hard=True)
+
++    # Production sessions disable autoflush. Apply queued deck/location deletes
++    # before the bulk location cleanup below, while retaining one transaction.
++    session.flush()
++
+     # (3) Token inventory → delete_token each (nulls deck_token_requirements.
+     # token_inventory_id; the decks' own requirements are already gone). BEFORE the
+     # StorageLocation delete so token_inventory.storage_location_id never dangles.

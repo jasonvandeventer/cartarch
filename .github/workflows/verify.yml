@@ -46,6 +46,7 @@ jobs:
       - name: Run the whole suite
         env:
           DEV_MODE: "true"
+          CARTARCH_COMPARISON_CI_TEST: ${{ matrix.database == 'postgres' && '1' || '' }}
           TEST_DATABASE_URL: ${{ matrix.database == 'postgres' && 'postgresql+psycopg://postgres:local-test-only@127.0.0.1:5432/cartarch_test' || '' }}
         run: pytest tests/
 

@@ -1,0 +1,575 @@
+{
+  "reviewed_on": "2026-12-15",
+  "feature_source": "https://backend.commanderspellbook.com/features/",
+  "feature_snapshot_sha256": "e3b8c89337a1b8acf4e1fbc79081626908201519f1e7b034e58c3bce1c344ca2",
+  "upstream_commit": "838b71bbd9a008d05ac3c72c598ce8d3d226ba43",
+  "cards": [
+    {
+      "name": "Time Warp",
+      "oracle_id": "dbd6a94b-62ff-4a10-9d52-bdd90b26e425",
+      "oracle_text": "Target player takes an extra turn after this one.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/msc/788/time-warp?utm_source=api",
+      "evidence": [
+        "flat_turn"
+      ]
+    },
+    {
+      "name": "Time Stretch",
+      "oracle_id": "72e56963-a9dd-44dc-a4d3-992b4d89dd28",
+      "oracle_text": "Target player takes two extra turns after this one.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/dmr/69/time-stretch?utm_source=api",
+      "evidence": [
+        "multiple_turns",
+        "flat_turn"
+      ]
+    },
+    {
+      "name": "Walk the Aeons",
+      "oracle_id": "0ec36301-6282-49d4-85ea-6a46708e2f60",
+      "oracle_text": "Buyback\u2014Sacrifice three Islands. (You may sacrifice three Islands in addition to any other costs as you cast this spell. If you do, put this card into your hand as it resolves.)\nTarget player takes an extra turn after this one.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/tsr/98/walk-the-aeons?utm_source=api",
+      "evidence": [
+        "flat_turn",
+        "recursion"
+      ]
+    },
+    {
+      "name": "Nexus of Fate",
+      "oracle_id": "6c1d22d4-f28e-4041-a9b6-1575e8929b61",
+      "oracle_text": "Take an extra turn after this one.\nIf Nexus of Fate would be put into a graveyard from anywhere, reveal Nexus of Fate and shuffle it into its owner's library instead.",
+      "type_line": "Instant",
+      "scryfall_uri": "https://scryfall.com/card/plst/M19-306/nexus-of-fate?utm_source=api",
+      "evidence": [
+        "flat_turn",
+        "recursion"
+      ]
+    },
+    {
+      "name": "Ral Zarek",
+      "oracle_id": "75ed6946-e7b1-4bf8-a05c-62a2ba5a6c79",
+      "oracle_text": "+1: Tap target permanent, then untap another target permanent.\n\u22122: Ral Zarek deals 3 damage to any target.\n\u22127: Flip five coins. Take an extra turn after this one for each coin that comes up heads.",
+      "type_line": "Legendary Planeswalker \u2014 Ral",
+      "scryfall_uri": "https://scryfall.com/card/rvr/216/ral-zarek?utm_source=api",
+      "evidence": [
+        "conditional_turn"
+      ]
+    },
+    {
+      "name": "Temporal Mastery",
+      "oracle_id": "5c58b8e6-c572-461e-893e-a8c05f20ba17",
+      "oracle_text": "Take an extra turn after this one. Exile Temporal Mastery.\nMiracle {1}{U} (You may cast this card for its miracle cost when you draw it if it's the first card you drew this turn.)",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/inr/90/temporal-mastery?utm_source=api",
+      "evidence": [
+        "flat_turn"
+      ]
+    },
+    {
+      "name": "Savor the Moment",
+      "oracle_id": "d5b9b75d-4bf0-4328-9bb3-7b260a0c46af",
+      "oracle_text": "Take an extra turn after this one. Skip the untap step of that turn.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/shm/50/savor-the-moment?utm_source=api",
+      "evidence": [
+        "flat_turn"
+      ]
+    },
+    {
+      "name": "Expropriate",
+      "oracle_id": "a69265b2-0e37-4d86-866e-e4a923233b4d",
+      "oracle_text": "Council's dilemma \u2014 Starting with you, each player votes for time or money. For each time vote, take an extra turn after this one. For each money vote, choose a permanent owned by the voter and gain control of it. Exile Expropriate.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/cn2/30/expropriate?utm_source=api",
+      "evidence": [
+        "conditional_turn"
+      ]
+    },
+    {
+      "name": "Armageddon",
+      "oracle_id": "c9ed8b01-959a-47d6-891e-0abbdccf6e4f",
+      "oracle_text": "Destroy all lands.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/a25/5/armageddon?utm_source=api",
+      "evidence": [
+        "confirmed_denial"
+      ]
+    },
+    {
+      "name": "Catastrophe",
+      "oracle_id": "ed68160e-5e3d-44f2-ac7a-3749fda10119",
+      "oracle_text": "Destroy all lands or all creatures. Creatures destroyed this way can't be regenerated.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/usg/6/catastrophe?utm_source=api",
+      "evidence": [
+        "contextual_denial"
+      ]
+    },
+    {
+      "name": "Decree of Annihilation",
+      "oracle_id": "6679b462-3c90-418c-8727-acd1a61d988b",
+      "oracle_text": "Exile all artifacts, creatures, and lands from the battlefield, all cards from all graveyards, and all cards from all hands.\nCycling {5}{R}{R} ({5}{R}{R}, Discard this card: Draw a card.)\nWhen you cycle this card, destroy all lands.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/scg/85/decree-of-annihilation?utm_source=api",
+      "evidence": [
+        "confirmed_denial"
+      ]
+    },
+    {
+      "name": "Winter Orb",
+      "oracle_id": "1dcbd583-3388-4b34-a7cd-131648aa6abd",
+      "oracle_text": "As long as this artifact is untapped, players can't untap more than one land during their untap steps.",
+      "type_line": "Artifact",
+      "scryfall_uri": "https://scryfall.com/card/ema/234/winter-orb?utm_source=api",
+      "evidence": [
+        "contextual_denial"
+      ]
+    },
+    {
+      "name": "Sunder",
+      "oracle_id": "fddc93a2-912e-402a-9d0e-34f778e659ea",
+      "oracle_text": "Return all lands to their owners' hands.",
+      "type_line": "Instant",
+      "scryfall_uri": "https://scryfall.com/card/usg/101/sunder?utm_source=api",
+      "evidence": [
+        "confirmed_denial"
+      ]
+    },
+    {
+      "name": "Eternal Witness",
+      "oracle_id": "30b24e8e-3b0e-4d8e-90f3-f66eb7c1858c",
+      "oracle_text": "When this creature enters, you may return target card from your graveyard to your hand.",
+      "type_line": "Creature \u2014 Human Shaman",
+      "scryfall_uri": "https://scryfall.com/card/cmm/286/eternal-witness?utm_source=api",
+      "evidence": [
+        "recursion"
+      ]
+    },
+    {
+      "name": "Archaeomancer",
+      "oracle_id": "a91a3266-cadd-47a0-9b20-160307f14c07",
+      "oracle_text": "When this creature enters, return target instant or sorcery card from your graveyard to your hand.",
+      "type_line": "Creature \u2014 Human Wizard",
+      "scryfall_uri": "https://scryfall.com/card/j25/285/archaeomancer?utm_source=api",
+      "evidence": [
+        "recursion"
+      ]
+    },
+    {
+      "name": "Regrowth",
+      "oracle_id": "e6e4a8bd-5c40-4654-8de1-0da9afed90fd",
+      "oracle_text": "Return target card from your graveyard to your hand.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/mh1/175/regrowth?utm_source=api",
+      "evidence": [
+        "recursion"
+      ]
+    },
+    {
+      "name": "Uugguu, the Omniplasm",
+      "oracle_id": "df9bb1fc-135d-4efb-b143-81950fc95a27",
+      "oracle_text": "Whenever another nontoken Ooze creature you control dies, create two tokens that are copies of that creature, except they're 2/2 and they aren't legendary.",
+      "type_line": "Legendary Creature \u2014 Ooze",
+      "scryfall_uri": "https://scryfall.com/card/mbc/54/uugguu-the-omniplasm?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Only another nontoken Ooze dying triggers this ability. Sacrificing its token copies does not directly retrigger it. A repeatable engine needs a way to restore the nontoken creature and pay all costs."
+    },
+    {
+      "name": "Graveshifter",
+      "oracle_id": "1eebc02a-9a64-49b0-8322-c5ce671457ce",
+      "oracle_text": "Changeling (This card is every creature type.)\nWhen this creature enters, you may return target creature card from your graveyard to your hand.",
+      "type_line": "Creature \u2014 Shapeshifter",
+      "scryfall_uri": "https://scryfall.com/card/ecl/104/graveshifter?utm_source=api",
+      "evidence": [
+        "recursion"
+      ],
+      "coverage": "context_only",
+      "review_note": "Changeling supplies Ooze typing. Its optional enter trigger returns a creature card to hand, not directly to the battlefield; recasting costs mana."
+    },
+    {
+      "name": "Ashnod's Altar",
+      "oracle_id": "4d18bcba-a346-445e-a182-6cc30b7e066d",
+      "oracle_text": "Sacrifice a creature: Add {C}{C}.",
+      "type_line": "Artifact",
+      "scryfall_uri": "https://scryfall.com/card/cmm/368/ashnods-altar?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Sacrifice is a cost. Each creature sacrificed produces two colorless mana; colored recasting costs need another source."
+    },
+    {
+      "name": "Pitiless Plunderer",
+      "oracle_id": "a784481f-eccb-4112-bb38-04a659319660",
+      "oracle_text": "Whenever another creature you control dies, create a Treasure token. (It's an artifact with \"{T}, Sacrifice this token: Add one mana of any color.\")",
+      "type_line": "Creature \u2014 Human Pirate",
+      "scryfall_uri": "https://scryfall.com/card/j25/476/pitiless-plunderer?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Another creature dying, including a token, creates a Treasure. Replacement effects, such as exile instead of death, can prevent the trigger."
+    },
+    {
+      "name": "Acidic Slime",
+      "oracle_id": "21f45043-5419-4019-8b6c-e5294bd5f549",
+      "oracle_text": "Deathtouch (Any amount of damage this deals to a creature is enough to destroy it.)\nWhen this creature enters, destroy target artifact, enchantment, or land.",
+      "type_line": "Creature \u2014 Ooze",
+      "scryfall_uri": "https://scryfall.com/card/cmm/270/acidic-slime?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Each enter trigger targets one artifact, enchantment or land. Repeated land destruction needs extra pieces and intended use; this card alone is not confirmed mass land denial."
+    },
+    {
+      "name": "Viscera Seer",
+      "oracle_id": "f82a4e85-526d-4456-b700-7760043a31be",
+      "oracle_text": "Sacrifice a creature: Scry 1. (Look at the top card of your library. You may put that card on the bottom.)",
+      "type_line": "Creature \u2014 Vampire Wizard",
+      "scryfall_uri": "https://scryfall.com/card/soc/229/viscera-seer?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Sacrificing a creature enables one scry; it neither returns the creature nor produces mana."
+    },
+    {
+      "name": "Cauldron of Souls",
+      "oracle_id": "5811d905-cae5-4f92-a78e-abb43f8864a7",
+      "oracle_text": "{T}: Choose any number of target creatures. Each of those creatures gains persist until end of turn. (When it dies, if it had no -1/-1 counters on it, return it to the battlefield under its owner's control with a -1/-1 counter on it.)",
+      "type_line": "Artifact",
+      "scryfall_uri": "https://scryfall.com/card/cm2/180/cauldron-of-souls?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "The tap ability grants persist only until end of turn. Persist requires the dying creature to have no -1/-1 counter and returns it with one. Token copies cannot return as creature cards."
+    },
+    {
+      "name": "Cauldron of Essence",
+      "oracle_id": "a2f8cde8-bf7b-4234-89f0-a95f9dc937e3",
+      "oracle_text": "Whenever a creature you control dies, each opponent loses 1 life and you gain 1 life.\n{1}{B}{G}, {T}, Sacrifice a creature: Return target creature card from your graveyard to the battlefield. Activate only as a sorcery.",
+      "type_line": "Artifact",
+      "scryfall_uri": "https://scryfall.com/card/sos/179/cauldron-of-essence?utm_source=api",
+      "evidence": [
+        "recursion"
+      ],
+      "coverage": "context_only",
+      "review_note": "Recursion costs 1BG, tapping and sacrificing a creature, and is sorcery-speed. Repetition needs untapping, mana and another eligible creature card; death drain is a separate trigger."
+    },
+    {
+      "name": "Maskwood Nexus",
+      "oracle_id": "9b2cdbed-c733-409b-b0e4-2c8960c25111",
+      "oracle_text": "Creatures you control are every creature type. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.\n{3}, {T}: Create a 2/2 blue Shapeshifter creature token with changeling. (It is every creature type.)",
+      "type_line": "Artifact",
+      "scryfall_uri": "https://scryfall.com/card/clb/865/maskwood-nexus?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Typing effects can make a creature an Ooze, but do not change token status or provide recursion."
+    },
+    {
+      "name": "Conspiracy",
+      "oracle_id": "775d284d-0884-4ae3-a1b5-2b2a50a895b4",
+      "oracle_text": "As this enchantment enters, choose a creature type.\nCreatures you control are the chosen type. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.",
+      "type_line": "Enchantment",
+      "scryfall_uri": "https://scryfall.com/card/tsb/39/conspiracy?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "The chosen type must be Ooze for Uugguu. This replaces creature types but does not change token status."
+    },
+    {
+      "name": "Leyline of Transformation",
+      "oracle_id": "cfaa13d6-9992-4223-8bd7-c44046505555",
+      "oracle_text": "If this card is in your opening hand, you may begin the game with it on the battlefield.\nAs this enchantment enters, choose a creature type.\nCreatures you control are the chosen type in addition to their other types. The same is true for creature spells you control and creature cards you own that aren't on the battlefield.",
+      "type_line": "Enchantment",
+      "scryfall_uri": "https://scryfall.com/card/dsk/63/leyline-of-transformation?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Choose Ooze to add that type. No token-to-nontoken conversion or recursion is provided."
+    },
+    {
+      "name": "Drivnod, Carnage Dominus",
+      "oracle_id": "51780f71-bf60-4208-94ea-76fa84790fb6",
+      "oracle_text": "If a creature dying causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.\n{B/P}{B/P}, Exile three creature cards from your graveyard: Put an indestructible counter on Drivnod. ({B/P} can be paid with either {B} or 2 life.)",
+      "type_line": "Legendary Creature \u2014 Phyrexian Horror",
+      "scryfall_uri": "https://scryfall.com/card/one/90/drivnod-carnage-dominus?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Adds a qualifying death trigger. It does not remove nontoken conditions, pay costs or return sacrificed creatures."
+    },
+    {
+      "name": "Roaming Throne",
+      "oracle_id": "3640c29b-1534-4952-b297-619ade948431",
+      "oracle_text": "Ward {2}\nAs this creature enters, choose a creature type.\nThis creature is the chosen type in addition to its other types.\nIf a triggered ability of another creature you control of the chosen type triggers, it triggers an additional time.",
+      "type_line": "Artifact Creature \u2014 Golem",
+      "scryfall_uri": "https://scryfall.com/card/lci/258/roaming-throne?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Choose the relevant creature type. It adds a qualifying trigger of another creature, not an activation; costs and trigger conditions remain."
+    },
+    {
+      "name": "Dina, Essence Brewer",
+      "oracle_id": "f61c1dc4-2f09-4b50-957f-ee656c659072",
+      "oracle_text": "Whenever you sacrifice a creature, draw a card. This ability triggers only once each turn.\n{2}, {T}, Sacrifice another creature: You gain X life and put X +1/+1 counters on target creature you control, where X is the sacrificed creature's power.",
+      "type_line": "Legendary Creature \u2014 Dryad Druid",
+      "scryfall_uri": "https://scryfall.com/card/soc/1/dina-essence-brewer?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "The draw trigger is limited to once each turn. The other ability costs mana, tapping and another creature; do not treat it as a free unlimited sacrifice outlet."
+    },
+    {
+      "name": "Doubling Season",
+      "oracle_id": "01546b7d-a233-4176-8843-d732074dc5b6",
+      "oracle_text": "If an effect would create one or more tokens under your control, it creates twice that many of those tokens instead.\nIf an effect would put one or more counters on a permanent you control, it puts twice that many of those counters on that permanent instead.",
+      "type_line": "Enchantment",
+      "scryfall_uri": "https://scryfall.com/card/fdn/216/doubling-season?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Token creation is multiplied by replacement effects; output magnitude alone does not establish an infinite loop."
+    },
+    {
+      "name": "Replication Technique",
+      "oracle_id": "163baf58-b35d-4f2b-aa53-8384b8b5800a",
+      "oracle_text": "Demonstrate (When you cast this spell, you may copy it. If you do, choose an opponent to also copy it. Players may choose new targets for their copies.)\nCreate a token that's a copy of target permanent you control.",
+      "type_line": "Sorcery",
+      "scryfall_uri": "https://scryfall.com/card/soc/200/replication-technique?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Demonstrate also gives an opponent a copy. Copying Doubling Season produces finite amplification; a later token-producing event is still required."
+    },
+    {
+      "name": "Peregrin Took",
+      "oracle_id": "188da0ad-8524-4fb2-915e-1876dc9df89f",
+      "oracle_text": "If one or more tokens would be created under your control, those tokens plus an additional Food token are created instead. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nSacrifice three Foods: Draw a card.",
+      "type_line": "Legendary Creature \u2014 Halfling Citizen",
+      "scryfall_uri": "https://scryfall.com/card/ltr/181/peregrin-took?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Sacrificing three Foods draws one card. The replacement effect adds one Food per token-creation event, not one per token. Repetition needs replacement Foods and does not itself win before the library is exhausted."
+    },
+    {
+      "name": "Experimental Confectioner",
+      "oracle_id": "87f82d15-5b6b-400f-8a15-d45a2a735f7d",
+      "oracle_text": "When this creature enters, create a Food token. (It's an artifact with \"{2}, {T}, Sacrifice this token: You gain 3 life.\")\nWhenever you sacrifice a Food, create a 1/1 black Rat creature token with \"This token can't block.\"",
+      "type_line": "Creature \u2014 Human Peasant",
+      "scryfall_uri": "https://scryfall.com/card/woe/314/experimental-confectioner?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Each sacrificed Food triggers a separate Rat-creation event. With Peregrin Took those events can replace the three Foods, after the initial three-Food setup."
+    },
+    {
+      "name": "Nature's Will",
+      "oracle_id": "9837287b-d821-4655-8f01-93fc6c7f0ecc",
+      "oracle_text": "Whenever one or more creatures you control deal combat damage to a player, tap all lands that player controls and untap all lands you control.",
+      "type_line": "Enchantment",
+      "scryfall_uri": "https://scryfall.com/card/chk/230/natures-will?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Combat damage taps the damaged player\u2019s lands; it does not by itself prevent their normal untap. A persistent denial plan needs additional context."
+    },
+    {
+      "name": "Trouble in Pairs",
+      "oracle_id": "f349f58b-8cc8-45e4-9565-2b46fdf976c9",
+      "oracle_text": "If an opponent would begin an extra turn, that player skips that turn instead.\nWhenever an opponent attacks you with two or more creatures, draws their second card each turn, or casts their second spell each turn, you draw a card.",
+      "type_line": "Enchantment",
+      "scryfall_uri": "https://scryfall.com/card/mkc/15/trouble-in-pairs?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "Prevents opponents\u2019 extra turns; it does not grant extra turns to its controller."
+    },
+    {
+      "name": "Arzakon",
+      "oracle_id": "a95d29b9-c30b-4e63-afcb-dec7ed522c5a",
+      "oracle_text": "+2: Arzakon deals 3 damage to any other target.\n\u22123: Create a Black Lotus token. (It's a {0} artifact with \"{T}, Sacrifice this token: Add three mana of any one color.\")\n\u22127: Each player shuffles their hand and graveyard into their library, then draws seven cards.\nArzakon can be your commander.",
+      "type_line": "Legendary Planeswalker \u2014 Arzakon",
+      "scryfall_uri": "https://scryfall.com/card/mbc/33/arzakon?utm_source=api",
+      "evidence": [],
+      "coverage": "context_only",
+      "review_note": "A loyalty ability creates a Black Lotus token. This does not put the Black Lotus card into the deck or automatically satisfy the listed permanent-fast-mana restriction."
+    }
+  ],
+  "outcomes": [
+    {
+      "id": 22,
+      "name": "Draw the game",
+      "uncountable": true,
+      "status": "S",
+      "classification": "unknown"
+    },
+    {
+      "id": 24,
+      "name": "Infinite card draw",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 5,
+      "name": "Infinite colored mana",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 11,
+      "name": "Infinite colorless mana",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 205,
+      "name": "Infinite combat damage",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 13,
+      "name": "Infinite damage",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 42,
+      "name": "Infinite turns",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite"
+    },
+    {
+      "id": 292,
+      "name": "Near-infinite card draw",
+      "uncountable": true,
+      "status": "S",
+      "classification": "finite"
+    },
+    {
+      "id": 1,
+      "name": "Near-infinite damage",
+      "uncountable": true,
+      "status": "S",
+      "classification": "finite"
+    },
+    {
+      "id": 161,
+      "name": "Return all creature cards from all graveyards to the battlefield under your control",
+      "uncountable": true,
+      "status": "C",
+      "classification": "finite"
+    },
+    {
+      "id": 2,
+      "name": "Win the game",
+      "uncountable": true,
+      "status": "S",
+      "classification": "winning"
+    },
+    {
+      "id": 76,
+      "name": "Win the game at the beginning of your next upkeep",
+      "uncountable": true,
+      "status": "S",
+      "classification": "conditional"
+    },
+    {
+      "id": 2961,
+      "name": "Win the game during your next turn",
+      "uncountable": true,
+      "status": "S",
+      "classification": "conditional"
+    },
+    {
+      "id": 4,
+      "name": "Infinite creature ETB",
+      "uncountable": true,
+      "status": "H",
+      "classification": "infinite",
+      "review_note": "Exact reviewed outcome label; prerequisites and additional pieces remain independent of this output classification."
+    },
+    {
+      "id": 21,
+      "name": "Infinite creature tokens",
+      "uncountable": true,
+      "status": "S",
+      "classification": "infinite",
+      "review_note": "Exact reviewed outcome label; prerequisites and additional pieces remain independent of this output classification."
+    },
+    {
+      "id": 7,
+      "name": "Infinite death triggers",
+      "uncountable": true,
+      "status": "H",
+      "classification": "infinite",
+      "review_note": "Exact reviewed outcome label; prerequisites and additional pieces remain independent of this output classification."
+    },
+    {
+      "id": 61,
+      "name": "Infinite draw triggers",
+      "uncountable": true,
+      "status": "H",
+      "classification": "infinite",
+      "review_note": "Exact reviewed outcome label; prerequisites and additional pieces remain independent of this output classification."
+    },
+    {
+      "id": 60,
+      "name": "Near-infinite creature ETB",
+      "uncountable": true,
+      "status": "H",
+      "classification": "finite",
+      "review_note": "Exact reviewed outcome label; prerequisites and additional pieces remain independent of this output classification."
+    },
+    {
+      "id": 207,
+      "name": "Near-infinite creature tokens",
+      "uncountable": true,
+      "status": "S",
+      "classification": "finite",
+      "review_note": "Exact reviewed outcome label; prerequisites and additional pieces remain independent of this output classification."
+    }
+  ],
+  "interactions": [
+    {
+      "id": "finite-token-amplification",
+      "cards": [
+        "Doubling Season",
+        "Replication Technique"
+      ],
+      "classification": "finite amplification",
+      "prerequisites": "Doubling Season on the battlefield; Replication Technique in hand; 4U available; use demonstrate (opponent also copies); another way to create a creature token.",
+      "explanation": "The two resolutions add two then eight Doubling Seasons. Eleven total multiply a later single-token event to 2,048 tokens. This finite result is not a self-sustaining infinite loop.",
+      "source": "https://commanderspellbook.com/combo/1883-4772/"
+    },
+    {
+      "id": "food-replacement-loop",
+      "cards": [
+        "Peregrin Took",
+        "Experimental Confectioner"
+      ],
+      "classification": "deterministic repeatable interaction",
+      "prerequisites": "Both creatures on the battlefield; at least three Foods. No effect prevents the sacrifice/death or token-creation events. Drawing is limited by the remaining library unless other effects intervene.",
+      "explanation": "Sacrifice three Foods to draw. Three separate Confectioner triggers each create a Rat and, through Took, one Food. This replaces the Foods. Repetition is possible; winning and owner intent are separate questions.",
+      "source": "https://commanderspellbook.com/combo/2590-4321/"
+    },
+    {
+      "id": "ooze-creature-recast-engine",
+      "cards": [
+        "Uugguu, the Omniplasm",
+        "Graveshifter",
+        "Ashnod's Altar",
+        "Pitiless Plunderer"
+      ],
+      "classification": "potentially unbounded multi-card engine",
+      "prerequisites": "All four permanents on the battlefield; Graveshifter is nontoken and an Ooze through changeling. Sacrifice/enter/death triggers resolve normally; no graveyard exile or other replacement stops the loop.",
+      "explanation": "Sacrifice nontoken Graveshifter to the Altar: gain CC, a Treasure and two token copies. A copy returns the original card to hand. Sacrifice one copy for another CC and Treasure. Spend three colorless and one Treasure for B to recast the original (3B). This restores the starting creature with a token and resources left over. Repeatability depends on the full four-card chain; no pair alone is classified as an infinite combo, and no win or owner intent is inferred.",
+      "source": "Oracle text of all four required cards; see the individual source links."
+    },
+    {
+      "id": "ooze-targeted-removal",
+      "cards": [
+        "Uugguu, the Omniplasm",
+        "Acidic Slime",
+        "Viscera Seer"
+      ],
+      "classification": "conditional multi-card interaction",
+      "prerequisites": "Uugguu and the sacrifice outlet on the battlefield; nontoken Acidic Slime available to sacrifice. Further repetitions need recursion and its resources.",
+      "explanation": "Sacrificing Acidic Slime yields two copies with separate targeted removal triggers. The copies dying do not retrigger Uugguu. This is not unconditional mass land denial or a two-card infinite combo. Intended repeated land denial remains an owner question.",
+      "source": "Oracle text of all three required cards; see the individual source links."
+    }
+  ]
+}
