@@ -1215,6 +1215,21 @@ def test_momir_pages_render(db, client, user):
     assert "cmp-res" in companion.text  # #113 phone resource bar
     assert "cmp-tmenu" in companion.text  # #113 phone token action sheet
 
+    import os
+    from pathlib import Path
+
+    if directory := os.environ.get("AUDIT_BROWSER_FIXTURES"):
+        state = _live_state(db, game.id)
+        state["tokens"][str(seats[0].id)] = [
+            _patch_token(scryfall_id="fixture", name="First creature"),
+            _patch_token(scryfall_id="fixture", name="Second creature"),
+        ]
+        Path(directory, "momir-tablet.html").write_text(detail.text)
+        Path(directory, "momir-phone.html").write_text(companion.text)
+        Path(directory, "momir-state.json").write_text(
+            json.dumps({"state": state, "version": 1, "seat": seats[0].id})
+        )
+
 
 def test_commander_rejects_momir_activate(db):
     owner = _user(db)
@@ -1229,3 +1244,194 @@ def test_commander_rejects_momir_activate(db):
         _act(
             db, game.id, owner.id, {"type": "momir_activate", "seat_id": seat.id, "cmc": 2}, "TABLE"
         )
+
+
+def _patch_token(**values):
+    return {
+        "name": "Bear",
+        "power": "2",
+        "toughness": "2",
+        "alive": True,
+        "keywords": [],
+        "oracle_text": "",
+        "turn_created": 0,
+        **values,
+    }
+
+
+def test_mill_replacement_suppresses_damage_poison_and_lifelink():
+    token = _patch_token(
+        name="Szadek, Lord of Secrets",
+        power="5",
+        toughness="5",
+        keywords=["Flying", "Lifelink", "Infect", "Double strike"],
+        oracle_text="Flying\nIf Szadek would deal combat damage to a player, instead put that many +1/+1 counters on Szadek and that player mills that many cards.",
+    )
+    state = {"lives": {"1": 24, "2": 24}, "tokens": {"1": [token]}, "library": {"2": 60}}
+    result = live_game_service._run_combat(state, 1, "1", token, [], "2")
+    assert result["milled"] == 15  # First hit grows Szadek before the second step.
+    assert result["player_damage"] == result["poison"] == 0
+    assert state["lives"] == {"1": 24, "2": 24}
+    assert state["library"]["2"] == 45
+    assert token["counters"]["p1p1"] == 15
+
+
+def test_undead_alchemist_requires_review_and_manual_suppression():
+    token = _patch_token(
+        name="Undead Alchemist",
+        power="4",
+        toughness="2",
+        oracle_text="If a Zombie you control would deal combat damage to a player, instead that player mills that many cards.",
+    )
+    state = {
+        "lives": {"1": 24, "2": 24},
+        "tokens": {"1": [token]},
+        "attacks": [{"seq": 1, "attacker_seat": "1", "attacker_index": 0, "target_seat": "2"}],
+    }
+    import copy
+
+    action = {"seat_id": 2, "seq": 1}
+    with pytest.raises(ValueError, match="Review Oracle"):
+        live_game_service._apply_momir_resolve(action, copy.deepcopy(state))
+    result = live_game_service._apply_momir_resolve({**action, "rules_mode": "manual"}, state)
+    assert result["resolution"] == "manual" and state["lives"]["2"] == 24
+    live_game_service._apply_momir_effect({"seat_id": 2, "effect": "mill", "amount": 4}, state)
+    assert state["library"]["2"] == 56 and state["lives"]["2"] == 24
+
+
+def test_infect_is_simultaneous_and_zero_toughness_ignores_indestructible():
+    attacker = _patch_token(keywords=["Infect", "Lifelink"])
+    blocker = _patch_token(keywords=["Indestructible"])
+    state = {"lives": {"1": 24, "2": 24}}
+    result = live_game_service._run_combat(state, 1, "1", attacker, [blocker], "2")
+    assert attacker["alive"] is False  # Blocker's full power is simultaneous.
+    assert blocker["alive"] is False
+    assert blocker["removal"] == "zero_toughness"
+    assert state["lives"]["1"] == 26 and result["life_gained"] == {"1": 2}
+
+
+@pytest.mark.parametrize(
+    "reason,dies",
+    [("destroy", True), ("sacrifice", True), ("exile", False), ("bounce", False), ("other", False)],
+)
+def test_removal_history_and_undo_preserve_indexes(reason, dies):
+    token = _patch_token(tapped=True)
+    state = {"tokens": {"1": [token, _patch_token(name="Next creature")]}}
+    live_game_service._apply_momir_kill({"seat_id": 1, "index": 0, "reason": reason}, state)
+    assert not token["alive"] and token["death_trigger_review"] is dies
+    assert state["tokens"]["1"][1]["name"] == "Next creature"
+    live_game_service._apply_momir_revive({"seat_id": 1, "index": 0}, state)
+    assert token["alive"] and token["tapped"] and "removal" not in token
+
+
+def test_effects_persist_publish_and_poison_eliminates(live_momir, monkeypatch):
+    from app import live_game_events
+
+    published = []
+    monkeypatch.setattr(
+        live_game_events, "publish", lambda gid, data: published.append(json.loads(data))
+    )
+    L = live_momir
+    sid = L["seats"][1].id
+    for effect, amount in [("mill", 100), ("library", 6), ("life", 3), ("poison", 10)]:
+        live = _act(
+            L["db"],
+            L["gid"],
+            L["uid"],
+            {"type": "momir_effect", "seat_id": sid, "effect": effect, "amount": amount},
+            "TABLE",
+        )
+    state = _state(live)
+    assert state["library"][str(sid)] == 6
+    assert state["lives"][str(sid)] == 27
+    assert state["eliminationCause"][str(sid)] == "poison"
+    assert published and published[-1]["state"] == state
+    events = L["db"].query(GameEvent).filter_by(game_id=L["gid"], action_type="momir_effect").all()
+    assert len(events) == 4
+
+
+def test_manual_tokens_are_bounded_and_summoning_sick():
+    state = {"turn": 2}
+    live_game_service._apply_momir_effect(
+        {
+            "seat_id": 1,
+            "effect": "token",
+            "amount": 2,
+            "name": "Zombie",
+            "power": 2,
+            "toughness": 2,
+            "keywords": ["lifelink"],
+        },
+        state,
+    )
+    assert len(state["tokens"]["1"]) == 2
+    with pytest.raises(ValueError, match="summoning sick"):
+        live_game_service._apply_momir_attack(
+            {"seat_id": 1, "index": 0, "target_seat_id": 2}, state
+        )
+    with pytest.raises(ValueError):
+        live_game_service._apply_momir_effect(
+            {"seat_id": 1, "effect": "token", "amount": 2000}, state
+        )
+
+
+def test_known_keywords_remain_fast_and_unknown_effects_require_review():
+    token = _patch_token(
+        keywords=["Flying", "Vigilance"],
+        oracle_text="Flying (This creature can't be blocked except by creatures with flying or reach.)\nVigilance",
+    )
+    state = {"tokens": {"1": [token]}}
+    assert live_game_service._combat_review(state, token, []) == []
+    token["keywords"].append("Shadow")
+    assert live_game_service._combat_review(state, token, [])
+    token["keywords"] = []
+    token["oracle_text"] = "Attacking creatures you control get +1/+0."
+    assert live_game_service._combat_review(state, token, [])
+
+
+def test_infect_unblocked_adds_poison_and_eliminates(db):
+    act, s1, s2 = _combat(db, _tok(10, 10, ["Infect", "Lifelink"]), [])
+    state = _fight(act, s1, s2, [])
+    assert state["lives"][str(s2.id)] == 24
+    assert state["lives"][str(s1.id)] == 34
+    assert state["eliminationCause"][str(s2.id)] == "poison"
+
+
+def test_effect_authorization_and_rejected_resolution_leave_state_unchanged(db):
+    owner, player, defender = _user(db), _user(db), _user(db)
+    game, seats = _momir_game(
+        db, owner.id, seats=[{"user_id": player.id}, {"user_id": defender.id}]
+    )
+    live = _start(db, game, owner.id)
+    action = {"type": "momir_effect", "seat_id": seats[1].id, "effect": "mill", "amount": 3}
+    with pytest.raises(PermissionError):
+        _act(db, game.id, owner.id, action)
+    _act(db, game.id, player.id, action)
+    assert (
+        _state(live_game_service.get_live_state(db, game.id, defender.id))["library"][
+            str(seats[1].id)
+        ]
+        == 57
+    )
+    state = _state(live)
+    state["tokens"][str(seats[0].id)] = [
+        _patch_token(oracle_text="Prevent all combat damage that would be dealt to this creature.")
+    ]
+    live.state = json.dumps(state)
+    db.flush()
+    _act(
+        db,
+        game.id,
+        player.id,
+        {"type": "momir_attack", "seat_id": seats[0].id, "index": 0, "target_seat_id": seats[1].id},
+    )
+    before = _state(live)
+    version = live.version
+    with pytest.raises(ValueError, match="Review Oracle"):
+        _act(
+            db,
+            game.id,
+            defender.id,
+            {"type": "momir_resolve", "seat_id": seats[1].id, "seq": before["attacks"][0]["seq"]},
+        )
+    assert _state(live) == before and live.version == version

@@ -32,6 +32,12 @@
     /* Momir Basic — tablet creature strips + activation bar (scoped). */
     .tc-momir-tokens { display: flex; flex-wrap: wrap; gap: 0.25rem; justify-content: center; margin: 0.25rem 0; }
     .tc-momir-token { position: relative; width: 2.6rem; cursor: pointer; animation: tc-momir-in 0.4s ease; }
+    .momir-art { aspect-ratio: 1; display: grid; place-items: center; position: relative; }
+    .momir-art .tc-momir-img { width: 70%; max-height: 100%; object-fit: contain; }
+    .momir-effects { padding: 0.6rem; background: var(--panel-bg, #25232b); color: inherit; }
+    .momir-effects label { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.3rem; }
+    .momir-effects input, .momir-effects select, .momir-effects button { min-height: 44px; max-width: 100%; }
+    .momir-effects input[type=number] { width: 5rem; }
     @keyframes tc-momir-in { from { transform: scale(0.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
     .tc-momir-img { width: 100%; border-radius: 0.2rem; display: block; }
     .tc-momir-pt {
@@ -43,7 +49,7 @@
        lands below the fold. Pin it as a floating control above the bottom bar. */
     .momir-bar {
       position: fixed; left: 50%; transform: translateX(-50%); bottom: 3.25rem; z-index: 600;
-      display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; max-width: 96vw;
+      display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; max-width: 96vw; width: min(50rem, 96vw); max-height: 65vh; overflow-y: auto;
       padding: 0.4rem 0.75rem; border-radius: 0.6rem;
       background: rgba(30,12,54,0.92); border: 1px solid rgba(167,139,250,0.5);
       box-shadow: 0 4px 18px rgba(0,0,0,0.45);
@@ -99,7 +105,7 @@
     .momir-res-land { min-height: 1.5rem; padding: 0 0.45rem; border: none; border-radius: 0.3rem; background: #065f46; color: #d1fae5; font-size: 0.7rem; }
     .momir-res-land:disabled { opacity: 0.4; }
     /* #113 — token overlays: keyword badges, tapped, summoning sick, damage */
-    .tc-momir-token.tc-momir-tapped .tc-momir-img { transform: rotate(18deg); }
+    .tc-momir-token.tc-momir-tapped .tc-momir-img { transform: rotate(90deg); }
     .tc-momir-token.tc-momir-sick .tc-momir-img { outline: 2px dashed rgba(255,255,255,0.35); outline-offset: -2px; }
     .tc-momir-badges { position: absolute; top: 0; left: 0; display: flex; flex-wrap: wrap; gap: 1px; max-width: 100%; }
     .tc-momir-badge { font-size: 0.5rem; font-weight: 700; line-height: 1; padding: 1px 2px; border-radius: 2px;
@@ -126,7 +132,7 @@
        life row) and truly center the cards within it, both axes. */
     .momir-board .tc-momir-tokens { grid-area: mid; gap: 0.5rem; margin: 0;
       align-content: center; align-items: center; justify-content: center;
-      overflow: hidden; min-height: 0; min-width: 0; }
+      overflow: auto; min-height: 0; min-width: 0; align-self: stretch; justify-self: stretch; }
     .momir-board .tc-momir-token { width: var(--momir-card-w, 4.5rem); }
     .momir-board .tc-momir-pt { font-size: 0.85rem; padding: 0 0.2rem; }
     .momir-board .tc-momir-badge { font-size: 0.58rem; }
@@ -738,6 +744,7 @@
   </div>
 {% endblock %}
 {% block extra_scripts %}
+  <script src="/static/momir.js?v={{ static_v('momir.js') }}"></script>
   <script src="/static/background-art.js?v={{ static_v('background-art.js') }}"></script>
   <script>
 // ── Fixed 8-seat topology (preserved verbatim) ────────────────
@@ -2136,7 +2143,8 @@ function renderMomirTokens(seatId) {
   if (el.dataset.sig === sig) return;
   el.dataset.sig = sig;
   el.innerHTML = toks.map((t, i) => {
-    const dead = t.alive === false;
+    if (t.alive === false) return '';
+    const dead = false;
     const img = MIRROR.replace('__SID__', t.scryfall_id);
     const cls = ['tc-momir-token'];
     if (dead) cls.push('tc-momir-dead');
@@ -2145,19 +2153,19 @@ function renderMomirTokens(seatId) {
     const dmg = (!dead && Number(t.damage) > 0) ? `<span class="tc-momir-dmg">${Number(t.damage)}</span>` : '';
     const click = dead ? '' : ` onclick="openTokenMenu(${seatId}, ${i})"`;
     const tip = dead ? ' (dead — tap: revive)' : ' — tap: combat / abilities';
-    return `<div class="${cls.join(' ')}"${click} data-sid="${t.scryfall_id}" title="${escHtml(t.name)}${tip}">
-      <img class="tc-momir-img" src="${img}" alt="${escHtml(t.name)}" loading="lazy"
+    return `<div class="${cls.join(' ')}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}"${click} data-sid="${t.scryfall_id}" title="${escHtml(t.name)}${tip}">
+      <div class="momir-art"><img class="tc-momir-img" src="${t.scryfall_id ? img : 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22280%22%3E%3Crect width=%22200%22 height=%22280%22 rx=%2210%22 fill=%22%23534668%22/%3E%3Ctext x=%22100%22 y=%22140%22 fill=%22white%22 text-anchor=%22middle%22 font-size=%2224%22%3EToken%3C/text%3E%3C/svg%3E'}" alt="${escHtml(t.name)}" loading="lazy"
            onerror="this.onerror=null;this.src='https://api.scryfall.com/cards/${t.scryfall_id}?format=image&version=small'">
-      ${dead ? '' : momirKwBadges(t)}${dmg}
+      </div>${dead ? '' : momirKwBadges(t)}${dmg}
       <span class="tc-momir-pt">${momirEffPt(t)}</span>
       <span class="tc-momir-name">${escHtml(t.name)}</span></div>`;
   }).join('');
-  // Dead tokens are tappable for revive (the whole cell is inert above, so add a
-  // dedicated handler on dead cells).
-  el.querySelectorAll('.tc-momir-dead').forEach((cell, di) => {
-    const deadIdx = toks.map((t, i) => [t, i]).filter(([t]) => t.alive === false)[di];
-    if (deadIdx) cell.onclick = () => openTokenMenu(seatId, deadIdx[1]);
-  });
+  let history = document.getElementById(`momir-removed-${seatId}`);
+  if (!history) { history = document.createElement('details'); history.id = `momir-removed-${seatId}`; document.getElementById("momir-bar").append(history); }
+  const removed = toks.map((t,i)=>[t,i]).filter(([t])=>t.alive === false);
+  history.hidden = !removed.length;
+  history.innerHTML = `<summary>${escHtml(seatName(seatId))}: removed (${removed.length}) · history / undo</summary>` + removed.map(([t,i])=>`<button type="button" onclick="openTokenMenu(${seatId},${i})">${escHtml(t.name)} · ${escHtml(t.removal || 'removed')}${t.death_trigger_review ? ' · review death triggers' : ''}</button>`).join('');
+
 }
 
 // #113 battlefield — size each seat's creature cards to fill its zone: pick the
@@ -2233,7 +2241,7 @@ window.openTokenMenu = function (seatId, idx) {
 
   if (dead) {
     inner.innerHTML = head + kw + oracle +
-      `<button type="button" class="momir-tm-hit" onclick="postTM({type:'momir_revive_token',seat_id:${seatId},index:${idx}})">✚ Revive</button>`;
+      `<button type="button" class="momir-tm-hit" onclick="postTM({type:'momir_revive_token',seat_id:${seatId},index:${idx}})">Undo removal (review triggers)</button>`;
     document.getElementById('momir-token-menu').style.display = 'flex';
     return;
   }
@@ -2258,16 +2266,17 @@ window.openTokenMenu = function (seatId, idx) {
     `<div class="momir-tm-row">` +
       `<button type="button" class="momir-tm-abil" onclick="postTM({type:'momir_tap_token',seat_id:${seatId},index:${idx}})">${t.tapped ? 'Untap' : 'Tap'}</button>` +
       `<button type="button" class="momir-tm-abil" onclick="postTM({type:'momir_sacrifice',seat_id:${seatId},index:${idx}})">Sacrifice</button>` +
-      `<button type="button" class="momir-tm-kill" onclick="killTokenTablet(${seatId},${idx});closeTokenMenu()">☠ Kill</button></div>`;
+      `<button type="button" class="momir-tm-kill" onclick="killTokenTablet(${seatId},${idx});closeTokenMenu()">Destroy</button></div>`;
 
   inner.innerHTML = head + kw + oracle +
+    `<p>Conditional abilities and death triggers require player resolution.</p><div class="momir-tm-row">${['exile','bounce','other'].map(reason=>`<button type="button" class="momir-tm-abil" onclick="postTM({type:'momir_kill_token',seat_id:${seatId},index:${idx},reason:'${reason}'});closeTokenMenu()">${reason}</button>`).join('')}</div>` +
     `<div class="momir-tm-head" style="margin-top:0.3rem">Attack a player</div>${attack}` +
     `<div class="momir-tm-head" style="margin-top:0.3rem">Abilities</div>${abil}`;
   document.getElementById('momir-token-menu').style.display = 'flex';
 };
 // Post a primitive with the table token, then re-render from the echo. Keeps the
 // menu open so the operator can chain several (a common ability sequence).
-window.postTM = function (action) { momirCombatPost(action); };
+window.postTM = function (action) { momirCombatPost(action, () => { if (action.index != null) openTokenMenu(action.seat_id, action.index); }); };
 window.dmgN = function (seatId, idx) {
   const n = parseInt((document.getElementById('momir-dmg-n') || {}).value, 10);
   if (Number.isInteger(n) && n >= 1) postTM({ type: 'momir_damage', seat_id: seatId, index: idx, amount: n });
@@ -2307,8 +2316,9 @@ function renderCombat() {
       const n = sel.size;
       return `<div class="momir-combat-row">
         <span class="momir-combat-desc">${escHtml(seatName(Number(a.attacker_seat)))}'s <b>${escHtml(atk.name)}</b> ${momirEffPt(atk)}${momirKwText(atk)} → ${escHtml(seatName(Number(a.target_seat)))}</span>
-        <button type="button" class="momir-tm-hit" onclick="tabletTake(${a.seq},${a.target_seat})">Take −${pw}</button>
+        <button type="button" class="momir-tm-hit" onclick="tabletTake(${a.seq},${a.target_seat})">Resolve unblocked</button>
         ${blockers}
+        <details><summary>Replacement / manual damage</summary><button type="button" onclick="momirCombatPost({type:'momir_resolve',seat_id:${a.target_seat},seq:${a.seq},rules_mode:'manual'})">Suppress automatic damage; resolve effects manually</button></details>
         <button type="button" class="momir-combat-confirm" onclick="tabletBlock(${a.seq},${a.target_seat})" ${n ? '' : 'disabled'}>Block (${n})</button>
         <button type="button" class="momir-combat-cancel" onclick="tabletCancel(${a.seq},${a.target_seat})" title="cancel attack">✕</button>
       </div>`;
@@ -2339,10 +2349,11 @@ function momirCombatPost(action, onSuccess) {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF },
     body: JSON.stringify(Object.assign({ table_token: TABLE_TOKEN }, action)),
   }).then(async r => {
-    if (!r.ok) { const d = await r.json().catch(() => ({})); flashLive(d.detail || 'Action failed'); return; }
+    if (!r.ok) { const d = await r.json().catch(() => ({})); if (Momir.review(action, d.detail || '')) { momirCombatPost(action, onSuccess); return; } flashLive(d.detail || 'Action failed'); return; }
     const p = await r.json();
+    state = hydrateLiveState(p.state);
     if (onSuccess) onSuccess();
-    state = hydrateLiveState(p.state); render();
+    render();
   }).catch(() => flashLive('Sync failed'));
 }
 
@@ -2499,7 +2510,15 @@ function initMomirHoverZoom() {
 
 // ── Live-mode boot (Session 2) ─────────────────────────────────
 if (LIVE) {
-  if (IS_MOMIR) { buildMomirSeatSelector(); initMomirHoverZoom(); }
+  if (IS_MOMIR) {
+    buildMomirSeatSelector(); initMomirHoverZoom();
+    const bar = document.getElementById('momir-bar');
+    Momir.controls(bar, seatDefs, action=>momirCombatPost(action));
+    // Reserve the floating controls' actual height, including opened effect/history panels.
+    new ResizeObserver(() => {
+      document.getElementById('tracker-grid').style.bottom = `${innerHeight - bar.getBoundingClientRect().top + 4}px`;
+    }).observe(bar);
+  }
   const urlInput = document.getElementById('companion-url');
   if (urlInput) urlInput.value = COMPANION_URL;
   // EventSource auto-reconnects; every event carries FULL state, so a reconnect
