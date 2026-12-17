@@ -67,6 +67,14 @@ const assert = require('node:assert/strict');
     await tablet.getByRole("button", {name:"Close",exact:true}).click();
     await tablet.locator(".momir-effects summary").click();
     await tablet.locator(".momir-effects [name=amount]").fill("1");
+    for (const open of [true, false]) {
+      if (!open) await tablet.locator(".momir-effects summary").click();
+      await tablet.waitForFunction(() => {
+        const top = document.getElementById('momir-bar').getBoundingClientRect().top;
+        return [...document.querySelectorAll('.momir-res button')].every(b => b.getBoundingClientRect().bottom < top);
+      });
+    }
+    await tablet.locator(".momir-effects summary").click();
     await tablet.locator(".momir-effects summary").click();
     await tablet.waitForTimeout(500);
     if (process.env.MOMIR_SCREENSHOTS) {

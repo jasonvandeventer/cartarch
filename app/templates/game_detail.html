@@ -2510,7 +2510,15 @@ function initMomirHoverZoom() {
 
 // ── Live-mode boot (Session 2) ─────────────────────────────────
 if (LIVE) {
-  if (IS_MOMIR) { buildMomirSeatSelector(); initMomirHoverZoom(); Momir.controls(document.getElementById("momir-bar"), seatDefs, action=>momirCombatPost(action)); }
+  if (IS_MOMIR) {
+    buildMomirSeatSelector(); initMomirHoverZoom();
+    const bar = document.getElementById('momir-bar');
+    Momir.controls(bar, seatDefs, action=>momirCombatPost(action));
+    // Reserve the floating controls' actual height, including opened effect/history panels.
+    new ResizeObserver(() => {
+      document.getElementById('tracker-grid').style.bottom = `${innerHeight - bar.getBoundingClientRect().top + 4}px`;
+    }).observe(bar);
+  }
   const urlInput = document.getElementById('companion-url');
   if (urlInput) urlInput.value = COMPANION_URL;
   // EventSource auto-reconnects; every event carries FULL state, so a reconnect
