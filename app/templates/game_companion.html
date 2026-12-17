@@ -28,6 +28,12 @@
     .cmp-momir-summoning { text-align: center; padding: 0.5rem; opacity: 0.8; font-style: italic; }
     .cmp-tokens { display: flex; flex-wrap: wrap; gap: 0.5rem; }
     .cmp-token { position: relative; width: 5.5rem; text-align: center; animation: cmp-token-in 0.4s ease; }
+    .momir-art { aspect-ratio: 1; display: grid; place-items: center; position: relative; }
+    .momir-art .cmp-token-img { width: 70%; max-height: 100%; object-fit: contain; }
+    .momir-effects { padding: 0.6rem; background: var(--panel-bg, #25232b); color: inherit; }
+    .momir-effects label { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.3rem; }
+    .momir-effects input, .momir-effects select, .momir-effects button { min-height: 44px; max-width: 100%; }
+    .momir-effects input[type=number] { width: 5rem; }
     @keyframes cmp-token-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
     .cmp-token-img { width: 100%; border-radius: 0.4rem; display: block; }
     .cmp-token-dead { opacity: 0.4; filter: grayscale(1); }
@@ -70,7 +76,7 @@
     .cmp-res-step { min-width: 1.5rem; min-height: 1.5rem; border: none; border-radius: 0.3rem; background: rgba(255,255,255,0.08); color: inherit; }
     .cmp-res-land { min-height: 2rem; padding: 0 0.6rem; border: none; border-radius: 0.4rem; background: #065f46; color: #d1fae5; }
     .cmp-res-land:disabled { opacity: 0.4; }
-    .cmp-token.cmp-token-tapped .cmp-token-img { transform: rotate(16deg); }
+    .cmp-token.cmp-token-tapped .cmp-token-img { transform: rotate(90deg); }
     .cmp-token.cmp-token-sick .cmp-token-img { outline: 2px dashed rgba(255,255,255,0.4); outline-offset: -2px; }
     .cmp-token-badges { display: flex; flex-wrap: wrap; gap: 1px; justify-content: center; margin-top: 0.1rem; }
     .cmp-badge { font-size: 0.55rem; font-weight: 700; padding: 0 3px; border-radius: 2px; background: rgba(109,40,217,0.9); color: #fff; }
@@ -92,6 +98,7 @@
       z-index: 2000; width: 80vw; max-width: 22rem; border-radius: 0.7rem;
       box-shadow: 0 8px 34px rgba(0,0,0,0.8); pointer-events: none; display: none; }
   </style>
+  <script src="/static/momir.js?v={{ static_v('momir.js') }}"></script>
   <script src="/static/background-art.js?v={{ static_v('background-art.js') }}"></script>
 </head>
 {% if my_seat and game.status == 'created' %}
@@ -545,10 +552,10 @@
     if (aliveFlag && t.tapped) cls.push('cmp-token-tapped');
     if (aliveFlag && tokSick(t)) cls.push('cmp-token-sick');
     const dmg = (aliveFlag && Number(t.damage) > 0) ? `<span class="cmp-token-dmg">${Number(t.damage)}</span>` : '';
-    return `<div class="${cls.join(' ')}" onclick="openCmpTokenMenu(${i})" data-sid="${t.scryfall_id}" style="cursor:pointer">
-      <img class="cmp-token-img" src="${tokenImg(t.scryfall_id)}" alt="${escapeHtml(t.name)}" loading="lazy"
+    return `<div class="${cls.join(' ')}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click()}" onclick="openCmpTokenMenu(${i})" data-sid="${t.scryfall_id}" style="cursor:pointer">
+      <div class="momir-art"><img class="cmp-token-img" src="${t.scryfall_id ? tokenImg(t.scryfall_id) : 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%22200%22 height=%22280%22%3E%3Crect width=%22200%22 height=%22280%22 rx=%2210%22 fill=%22%23534668%22/%3E%3Ctext x=%22100%22 y=%22140%22 fill=%22white%22 text-anchor=%22middle%22 font-size=%2224%22%3EToken%3C/text%3E%3C/svg%3E'}" alt="${escapeHtml(t.name)}" loading="lazy"
            onerror="this.onerror=null;this.src='https://api.scryfall.com/cards/${t.scryfall_id}?format=image&version=normal'">
-      ${dmg}
+      </div>${dmg}
       <div class="cmp-token-meta">
         <span class="cmp-token-name">${escapeHtml(t.name)}</span>
         <span class="cmp-token-pt">${effPtOf(t)}${t.tapped ? ' ·T' : ''}</span>
@@ -588,7 +595,7 @@
     const head = `<div class="cmp-atk-head"><b>${escapeHtml(t.name)}</b> ${effPtOf(t)}${t.tapped ? ' · tapped' : (dead ? '' : (tokSick(t) ? ' · sick' : ''))}</div>`;
     let body;
     if (dead) {
-      body = `<button type="button" class="cmp-tmenu-btn" onclick="cmpTM({type:'momir_revive_token',seat_id:${MY_SEAT_ID},index:${i}})">✚ Revive</button>`;
+      body = `<button type="button" class="cmp-tmenu-btn" onclick="cmpTM({type:'momir_revive_token',seat_id:${MY_SEAT_ID},index:${i}})">Undo removal (review triggers)</button>`;
     } else {
       const foes = SEATS.filter(s => s.id !== MY_SEAT_ID && !(st.eliminated && st.eliminated[K(s.id)]));
       const attack = foes.map(s => `<button type="button" class="cmp-atk-hit" onclick="cmpDeclare(${i},${s.id})">⚔ → ${escapeHtml(s.name)}</button>`).join('') || '<div class="muted">No opponents</div>';
@@ -607,9 +614,9 @@
         `<div class="cmp-tmenu-row">` +
           `<button type="button" class="cmp-tmenu-btn" onclick="cmpTM({type:'momir_tap_token',seat_id:${MY_SEAT_ID},index:${i}})">${t.tapped ? 'Untap' : 'Tap'}</button>` +
           `<button type="button" class="cmp-tmenu-btn" onclick="cmpTM({type:'momir_sacrifice',seat_id:${MY_SEAT_ID},index:${i}})">Sacrifice</button>` +
-          `<button type="button" class="cmp-token-kill cmp-tmenu-btn" onclick="killToken(${i});closeCmpTokenMenu()">☠ Kill</button></div>`;
+          `<button type="button" class="cmp-token-kill cmp-tmenu-btn" onclick="killToken(${i});closeCmpTokenMenu()">Destroy</button></div>`;
     }
-    el.innerHTML = head + kw + oracle + body + `<button type="button" class="cmp-tmenu-close" onclick="closeCmpTokenMenu()">Close</button>`;
+    el.innerHTML = head + kw + oracle + `<p>Review conditional effects and death triggers manually.</p>` + body + (!dead ? ['exile','bounce','other'].map(reason=>`<button type="button" class="cmp-tmenu-btn" onclick="cmpTM({type:'momir_kill_token',seat_id:${MY_SEAT_ID},index:${i},reason:'${reason}'})">${reason}</button>`).join('') : '') + `<button type="button" class="cmp-tmenu-close" onclick="closeCmpTokenMenu()">Close</button>`;
     el.style.display = '';
   };
   window.closeCmpTokenMenu = function () { cmpMenuIdx = null; const el = document.getElementById('cmp-tmenu'); if (el) el.style.display = 'none'; };
@@ -674,9 +681,10 @@
         return `<div class="cmp-incoming-row">
           <div class="cmp-incoming-atk">${escapeHtml(from)}'s <b>${escapeHtml(atk.name)}</b> ${effPtOf(atk)}${kwt.length ? ` <span class="muted">[${kwt.join(' ')}]</span>` : ''} attacks you</div>
           <div class="cmp-atk-row">
-            <button type="button" class="cmp-atk-hit" onclick="cmpTake(${a.seq})">Take −${pw}</button>
+            <button type="button" class="cmp-atk-hit" onclick="cmpTake(${a.seq})">Resolve unblocked</button>
             ${myBlockers.map(([t, j]) => `<button type="button" class="cmp-atk-block${sel.has(j) ? ' cmp-atk-block-on' : ''}" onclick="cmpToggleBlock(${a.seq},${j})" title="block with ${escapeHtml(t.name)}">🛡 ${effPtOf(t)}</button>`).join('')}
             <button type="button" class="cmp-atk-confirm" onclick="cmpBlock(${a.seq})" ${sel.size ? '' : 'disabled'}>Block (${sel.size})</button>
+            <details><summary>Replacement / manual damage</summary><button type="button" onclick="cmpTM({type:'momir_resolve',seat_id:${MY_SEAT_ID},seq:${a.seq},rules_mode:'manual'})">Suppress automatic damage; resolve effects manually</button></details>
           </div></div>`;
       }).join('');
   }
@@ -701,7 +709,7 @@
       body: JSON.stringify(action),
     }).then(async r => {
       if (r.status === 404) { showEnded(); return; }
-      if (!r.ok) { const d = await r.json().catch(() => ({})); toast(d.detail || failMsg); return; }
+      if (!r.ok) { const d = await r.json().catch(() => ({})); if (Momir.review(action, d.detail || '')) { momirPost(action, failMsg, onOk); return; } toast(d.detail || failMsg); return; }
       const p = await r.json(); st = p.state; render();
       if (onOk) onOk();
     }).catch(() => toast('Sync failed'));
@@ -721,7 +729,7 @@
     my.forEach((t, i) => (t.alive === false ? dead : alive).push([t, i]));
     document.getElementById('cmp-tokens').innerHTML =
       alive.map(([t, i]) => tokenCard(t, i, true)).join('') || '<span class="muted">No creatures yet</span>';
-    document.getElementById('cmp-tokens-dead').innerHTML = dead.map(([t, i]) => tokenCard(t, i, false)).join('');
+    document.getElementById('cmp-tokens-dead').innerHTML = dead.map(([t,i])=>`<button type="button" onclick="openCmpTokenMenu(${i})">${escapeHtml(t.name)} · ${escapeHtml(t.removal || 'removed')}${t.death_trigger_review ? ' · review death triggers' : ''}</button>`).join('');
     document.getElementById('cmp-grave-count').textContent = dead.length;
     document.getElementById('cmp-graveyard').style.display = dead.length ? '' : 'none';
   }
@@ -737,6 +745,7 @@
     return !!(st && st.momirTurnUsed && st.momirTurnUsed[K(MY_SEAT_ID)] === st.turn);
   }
   function renderMomirControls() {
+    if (IS_MOMIR && MY_SEAT_ID != null) Momir.controls(document.getElementById("cmp-tokens").parentElement, SEATS, action=>momirPost(action, "Effect failed"));
     if (!IS_MOMIR || MY_SEAT_ID == null) return;
     const go = document.getElementById('cmp-momir-go');
     const btns = document.querySelectorAll('#cmp-momir-cmc .cmp-momir-cmc-btn');

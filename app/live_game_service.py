@@ -210,7 +210,7 @@ def _persist_live_conflict(
 
 # Momir Basic (format="momir") layers two extra actions on top of the shared
 # companion infra: momir_activate (summon a random creature at a CMC) and
-# momir_kill_token (grey out a dead token). Both are seat-scoped and rejected in
+# momir_kill_token (remove a creature from the battlefield). Both are seat-scoped and rejected in
 # non-Momir games — Commander games never see the tokens field or these types.
 _MOMIR_TYPES = {
     "momir_activate",
@@ -225,6 +225,7 @@ _MOMIR_TYPES = {
     "momir_counter_token",
     "momir_tap_token",
     "momir_sacrifice",
+    "momir_effect",
 }
 
 # #112 — primitives that may target ANOTHER seat's board/life (an ability like
@@ -232,7 +233,13 @@ _MOMIR_TYPES = {
 # them; every use is event-logged with the acting user. Non-seated → 403. Table
 # token retains full override. Hard-blocking cross-seat effects would wedge
 # legitimate ability resolution, so the audit log + social contract govern.
-_MOMIR_CROSS_SEAT = {"momir_damage", "momir_counter_token", "momir_tap_token", "momir_sacrifice"}
+_MOMIR_CROSS_SEAT = {
+    "momir_damage",
+    "momir_counter_token",
+    "momir_tap_token",
+    "momir_sacrifice",
+    "momir_effect",
+}
 
 # #115 — Planechase overlay: a shared plane deck on ANY live game (not a format).
 # Additive on the state blob (fields appear only once enabled), so Commander /
@@ -300,8 +307,8 @@ def random_creature_at_cmc(session: Session, cmc: int) -> dict | None:
         # #111 — keywords ride onto the token at summon so combat is a
         # self-contained blob read (no catalog join at damage time).
         "keywords": json.loads(row.keywords or "[]"),
-        # #112 — oracle text rides along too; the app never interprets it, players
-        # resolve abilities by hand via the primitives.
+        # Oracle text enables bounded replacement recognition and explicit review;
+        # unsupported abilities remain player-resolved.
         "oracle_text": row.oracle_text,
     }
 
@@ -836,6 +843,8 @@ def _apply_mutation(
     cmd, which returns raw + post-floor ``actual`` deltas, and the Momir actions,
     which return the summoned creature / whiff / killed index). ``session`` is used
     by the Momir creature query and by the deck-out event on turn advance."""
+    if atype == "momir_effect":
+        return _apply_momir_effect(action, state)
     if atype == "momir_activate":
         return _apply_momir_activate(session, action, state)
     if atype == "momir_kill_token":
@@ -1049,28 +1058,132 @@ def _apply_momir_adjust(action: dict, state: dict) -> dict:
     return {"adjusted": changed}
 
 
+def _remove_token(token: dict, reason: str) -> None:
+    # Keep stable indexes and last-known information for historical events/undo.
+    token["alive"] = False
+    token["removal"] = reason
+    token["death_trigger_review"] = reason in {"destroy", "sacrifice", "lethal", "zero_toughness"}
+
+
 def _apply_momir_kill(action: dict, state: dict) -> dict:
-    """Mark one of a seat's tokens dead (greys out; no life/damage coupling)."""
     sid = str(_coerce_int(action["seat_id"]))
     idx = _coerce_int(action.get("index"))
-    tokens = state.get("tokens", {}).get(sid, [])
-    if idx is None or not (0 <= idx < len(tokens)):
-        raise ValueError("token index out of range")
-    tokens[idx]["alive"] = False
-    return {"index": idx}
+    token = _live_token(state, sid, idx, "target")
+    reason = (
+        "sacrifice" if action.get("type") == "momir_sacrifice" else action.get("reason", "destroy")
+    )
+    if reason not in {"destroy", "sacrifice", "exile", "bounce", "other"}:
+        raise ValueError("unknown removal reason")
+    if reason == "destroy" and _has_kw(token, "indestructible"):
+        raise ValueError("Indestructible prevents destruction; choose the actual removal effect")
+    _remove_token(token, reason)
+    return {"index": idx, "reason": reason, "death_trigger_review": token["death_trigger_review"]}
 
 
 def _apply_momir_revive(action: dict, state: dict) -> dict:
-    """Un-kill a token (#111) — the inverse of momir_kill_token, for undoing a
-    mis-tap or a combat call the math got wrong. Seat-scoped like kill (own seat
-    or the table token); marked damage is left as-is (it clears on turn advance)."""
+    """Undo bookkeeping only, not a rules resurrection of a ceased token."""
     sid = str(_coerce_int(action["seat_id"]))
     idx = _coerce_int(action.get("index"))
     tokens = state.get("tokens", {}).get(sid, [])
-    if idx is None or not (0 <= idx < len(tokens)):
-        raise ValueError("token index out of range")
+    if idx is None or not (0 <= idx < len(tokens)) or tokens[idx].get("alive") is not False:
+        raise ValueError("removed token not found")
     tokens[idx]["alive"] = True
-    return {"index": idx}
+    reason = tokens[idx].pop("removal", "legacy")
+    tokens[idx].pop("death_trigger_review", None)
+    return {"index": idx, "undone_removal": reason, "review": "Undo related triggers separately"}
+
+
+def _mill(state: dict, sid: str, amount: int) -> int:
+    if state.get("momirPhysical"):
+        raise ValueError("Resolve milling using the physical library")
+    _ensure_res(state, sid)
+    milled = min(amount, int(state["library"][sid]))
+    state["library"][sid] -= milled
+    return milled  # Emptying a library does not lose until a draw is attempted.
+
+
+def _poison(state: dict, sid: str, amount: int) -> None:
+    counters = state.setdefault("extraCounters", {}).setdefault(sid, [])
+    entry = next((x for x in counters if x.get("type") == "poison"), None)
+    if entry is None:
+        entry = {"type": "poison", "value": 0}
+        counters.append(entry)
+    entry["value"] = max(0, entry["value"] + amount)
+
+
+def _apply_momir_effect(action: dict, state: dict) -> dict:
+    """Explicit player decisions; never infer conditional Oracle effects."""
+    sid = str(_coerce_int(action["seat_id"]))
+    effect = action.get("effect")
+    amount = _coerce_int(action.get("amount"))
+    if amount is None or not -10000 <= amount <= 10000:
+        raise ValueError("amount must be an integer between -10000 and 10000")
+    if effect == "mill":
+        if amount < 0:
+            raise ValueError("mill amount cannot be negative")
+        return {"effect": effect, "milled": _mill(state, sid, amount)}
+    if effect == "life":
+        state["lives"][sid] += amount
+    elif effect == "poison":
+        _poison(state, sid, amount)
+    elif effect == "library":
+        if state.get("momirPhysical"):
+            raise ValueError("Use the physical library")
+        _ensure_res(state, sid)
+        state["library"][sid] = max(0, state["library"][sid] + amount)
+    elif effect == "token":
+        name = str(action.get("name") or "Creature token").strip()
+        power, toughness = _coerce_int(action.get("power")), _coerce_int(action.get("toughness"))
+        if (
+            not 1 <= amount <= 20
+            or not 1 <= len(name) <= 100
+            or power is None
+            or toughness is None
+            or not (-100 <= power <= 100 and 1 <= toughness <= 100)
+        ):
+            raise ValueError("Use 1–20 tokens with a name and numeric power/toughness")
+        keywords = action.get("keywords", [])
+        allowed = {
+            "vigilance",
+            "haste",
+            "flying",
+            "reach",
+            "lifelink",
+            "deathtouch",
+            "trample",
+            "infect",
+            "first strike",
+            "double strike",
+            "indestructible",
+            "defender",
+            "menace",
+        }
+        if not isinstance(keywords, list) or any(
+            not isinstance(k, str) or k.lower() not in allowed for k in keywords
+        ):
+            raise ValueError("Unsupported token keyword; use manual resolution")
+        tokens = state.setdefault("tokens", {}).setdefault(sid, [])
+        if len(tokens) + amount > 1000:
+            raise ValueError("Token limit reached")
+        for _ in range(amount):
+            tokens.append(
+                {
+                    "name": name,
+                    "power": str(power),
+                    "toughness": str(toughness),
+                    "keywords": keywords,
+                    "oracle_text": "",
+                    "type_line": "Creature — Token",
+                    "scryfall_id": "",
+                    "alive": True,
+                    "turn_created": state.get("turn", 1),
+                    "tapped": False,
+                    "damage": 0,
+                }
+            )
+    else:
+        raise ValueError("Unsupported manual effect")
+    return {"effect": effect, "amount": amount}
 
 
 # --- Momir combat keyword engine (#111, Tier 1) ------------------------------
@@ -1111,11 +1224,12 @@ def _numeric_tou(token: dict) -> bool:
 def _token_dies(token: dict) -> bool:
     """State-based death for the #112 primitives: a numeric-toughness creature
     dies to lethal marked damage or to 0-or-less effective toughness (e.g. m1m1
-    counters). Indestructible survives; variable P/T stays manual."""
-    if _has_kw(token, "indestructible") or not _numeric_tou(token):
+    counters). Indestructible prevents lethal damage, not zero toughness;
+    variable P/T stays manual."""
+    if not _numeric_tou(token):
         return False
     tou = _eff_tou(token)
-    return tou <= 0 or int(token.get("damage", 0)) >= tou
+    return tou <= 0 or (not _has_kw(token, "indestructible") and int(token.get("damage", 0)) >= tou)
 
 
 def _apply_momir_damage(action: dict, state: dict) -> dict:
@@ -1134,7 +1248,7 @@ def _apply_momir_damage(action: dict, state: dict) -> dict:
     token["damage"] = int(token.get("damage", 0)) + amount
     died = _token_dies(token)
     if died:
-        token["alive"] = False
+        _remove_token(token, "zero_toughness" if _eff_tou(token) <= 0 else "lethal")
     return {"target": "token", "amount": amount, "died": died}
 
 
@@ -1152,7 +1266,7 @@ def _apply_momir_counter(action: dict, state: dict) -> dict:
     counters[kind] = max(0, int(counters.get(kind, 0)) + delta)  # can't go negative
     died = _token_dies(token)
     if died:
-        token["alive"] = False
+        _remove_token(token, "zero_toughness" if _eff_tou(token) <= 0 else "lethal")
     return {"counter": kind, "delta": delta, "value": counters[kind], "died": died}
 
 
@@ -1279,85 +1393,166 @@ def _apply_momir_resolve(action: dict, state: dict) -> dict:
     if _has_kw(attacker, "menace") and 0 < len(blockers) < 2:
         raise ValueError("a menacing creature must be blocked by two or more creatures")
 
+    mode = action.get("rules_mode")
+    if mode not in {None, "standard", "manual"}:
+        raise ValueError("Unknown combat resolution mode")
+    review = _combat_review(state, attacker, blockers)
+    if review and mode is None:
+        raise ValueError("Review Oracle text before combat: " + "; ".join(review))
+    if mode == "manual":
+        return {"seq": seq, "resolution": "manual", "player_damage": 0, "review": review}
     return _run_combat(state, seq, entry["attacker_seat"], attacker, blockers, d_sid)
+
+
+def _mill_replacement(token: dict) -> bool:
+    """Only the exact self-replacement on Szadek; name alone never enables it."""
+    text = " ".join((token.get("oracle_text") or "").lower().split())
+    name = (token.get("name") or "").lower()
+    return any(
+        f"if {n} would deal combat damage to a player, instead put that many +1/+1 counters on {n} and that player mills that many cards."
+        in text
+        for n in {name, name.split(",")[0]}
+        if n
+    )
+
+
+def _combat_review(state: dict, attacker: dict, blockers: list[dict]) -> list[str]:
+    import re
+
+    review = []
+    for sid_tokens in state.get("tokens", {}).values():
+        for token in sid_tokens:
+            if token.get("alive") is False:
+                continue
+            text = re.sub(r"\([^)]*\)", "", token.get("oracle_text") or "")
+            # Unrecognised continuous, replacement and triggered effects stay explicit.
+            if _mill_replacement(token):
+                text = re.sub(
+                    r"If [^.]+ would deal combat damage to a player, instead put that many \+1/\+1 counters on [^.]+ and that player mills that many cards\.",
+                    "",
+                    text,
+                    flags=re.I,
+                )
+            supported = {
+                "vigilance",
+                "haste",
+                "flying",
+                "reach",
+                "lifelink",
+                "deathtouch",
+                "trample",
+                "infect",
+                "first strike",
+                "double strike",
+                "indestructible",
+                "defender",
+                "menace",
+            }
+            for keyword in supported:
+                text = re.sub(r"\b" + re.escape(keyword) + r"\b", "", text, flags=re.I)
+            unknown = [k for k in token.get("keywords", []) if k.lower() not in supported]
+            if text.strip(" \t\r\n,.") or unknown:
+                review.append(
+                    str(token.get("name", "Creature"))
+                    + ": "
+                    + (token.get("oracle_text") or ", ".join(unknown))[:500]
+                )
+    for token in [attacker, *blockers]:
+        if not _numeric_tou(token) or not str(token.get("power", "")).lstrip("-").isdigit():
+            review.append(
+                str(token.get("name", "Creature")) + ": resolve variable power/toughness manually"
+            )
+    return review
 
 
 def _run_combat(
     state: dict, seq: int, a_sid: str, attacker: dict, blockers: list[dict], d_sid: str
 ) -> dict:
-    """Deal combat damage between one attacker and its blockers (or the defending
-    player when unblocked), in a first-strike step then a normal step. Marks
-    damage on tokens, applies state-based deaths after each step, and accumulates
-    trample / player damage and lifelink life gain. See #111 for the model."""
-    trample = _has_kw(attacker, "trample")
+    """Snapshot assignments per damage step, then apply simultaneous damage."""
     lifegain: dict[str, int] = {}
-    dt_killed: set[int] = set()  # id() of tokens that took deathtouch damage
-    player_dmg = 0
+    player_dmg = poison = milled = 0
 
-    def gain(sid: str, source: dict, amount: int) -> None:
-        if amount > 0 and _has_kw(source, "lifelink"):
-            lifegain[sid] = lifegain.get(sid, 0) + amount
-
-    def deals_in(t: dict, step: str) -> bool:
-        fs, ds = _has_kw(t, "first strike"), _has_kw(t, "double strike")
-        return (fs or ds) if step == "first" else (ds or not fs)
+    def deals_in(token, step):
+        first, double = _has_kw(token, "first strike"), _has_kw(token, "double strike")
+        return (first or double) if step == "first" else (double or not first)
 
     for step in ("first", "normal"):
-        # Attacker assigns its power (lethal-then-next across blockers in order;
-        # deathtouch makes 1 lethal; trample spills the rest to the player).
+        hits = []
         if attacker.get("alive") is not False and deals_in(attacker, step):
             remaining = max(0, _eff_pow(attacker))
-            live_blockers = [b for b in blockers if b.get("alive") is not False]
-            if not blockers:  # unblocked → straight to the player
-                player_dmg += remaining
-                gain(a_sid, attacker, remaining)
+            live = [b for b in blockers if b.get("alive") is not False]
+            if not blockers:
+                hits.append((attacker, None, remaining, a_sid))
             else:
-                dt = _has_kw(attacker, "deathtouch")
-                for b in live_blockers:
-                    if remaining <= 0:
-                        break
-                    lethal = 1 if dt else max(1, _eff_tou(b) - int(b.get("damage", 0)))
-                    assign = min(remaining, lethal)
-                    b["damage"] = int(b.get("damage", 0)) + assign
-                    if dt:
-                        dt_killed.add(id(b))
-                    gain(a_sid, attacker, assign)
-                    remaining -= assign
-                if trample and remaining > 0:
-                    player_dmg += remaining
-                    gain(a_sid, attacker, remaining)
-        # Blockers deal to the attacker simultaneously (only while it's alive).
+                for index, target in enumerate(live):
+                    lethal = (
+                        1
+                        if _has_kw(attacker, "deathtouch")
+                        else max(0, _eff_tou(target) - int(target.get("damage", 0)))
+                    )
+                    amount = (
+                        remaining
+                        if index == len(live) - 1 and not _has_kw(attacker, "trample")
+                        else min(remaining, lethal)
+                    )
+                    hits.append((attacker, target, amount, a_sid))
+                    remaining -= amount
+                if _has_kw(attacker, "trample"):
+                    hits.append((attacker, None, remaining, a_sid))
         if attacker.get("alive") is not False:
-            for b in blockers:
-                if b.get("alive") is False or not deals_in(b, step):
-                    continue
-                bp = max(0, _eff_pow(b))
-                attacker["damage"] = int(attacker.get("damage", 0)) + bp
-                if _has_kw(b, "deathtouch") and bp > 0:
-                    dt_killed.add(id(attacker))
-                gain(d_sid, b, bp)
-        # State-based deaths after the step (before the next step deals).
-        for t in [attacker, *blockers]:
-            if t.get("alive") is False or _has_kw(t, "indestructible"):
+            for blocker in blockers:
+                if blocker.get("alive") is not False and deals_in(blocker, step):
+                    hits.append((blocker, attacker, max(0, _eff_pow(blocker)), d_sid))
+        deathtouch = set()
+        for source, target, amount, controller in hits:
+            if amount <= 0:
                 continue
-            tou = _eff_tou(t)
-            if id(t) in dt_killed or (tou > 0 and int(t.get("damage", 0)) >= tou):
-                t["alive"] = False
-
-    if player_dmg:
-        state["lives"][d_sid] = int(state["lives"].get(d_sid, 0)) - player_dmg
+            if target is None and _mill_replacement(source):
+                milled += _mill(state, d_sid, amount)
+                counters = source.setdefault("counters", {})
+                counters["p1p1"] = int(counters.get("p1p1", 0)) + amount
+                continue  # Replaced damage causes neither infect nor lifelink.
+            if _has_kw(source, "lifelink"):
+                lifegain[controller] = lifegain.get(controller, 0) + amount
+            if target is None:
+                if _has_kw(source, "infect"):
+                    poison += amount
+                else:
+                    player_dmg += amount
+            else:
+                if _has_kw(source, "infect"):
+                    counters = target.setdefault("counters", {})
+                    counters["m1m1"] = int(counters.get("m1m1", 0)) + amount
+                else:
+                    target["damage"] = int(target.get("damage", 0)) + amount
+                if _has_kw(source, "deathtouch"):
+                    deathtouch.add(id(target))
+        for token in [attacker, *blockers]:
+            if token.get("alive") is not False and (
+                _token_dies(token)
+                or (id(token) in deathtouch and not _has_kw(token, "indestructible"))
+            ):
+                _remove_token(
+                    token,
+                    "zero_toughness" if _numeric_tou(token) and _eff_tou(token) <= 0 else "lethal",
+                )
+    state["lives"][d_sid] = int(state["lives"].get(d_sid, 0)) - player_dmg
+    if poison:
+        _poison(state, d_sid, poison)
     for sid, amount in lifegain.items():
         state["lives"][sid] = int(state["lives"].get(sid, 0)) + amount
-
     return {
         "seq": seq,
         "resolution": "blocked" if blockers else "unblocked",
         "attacker_name": attacker.get("name"),
         "blockers": [b.get("name") for b in blockers],
         "player_damage": player_dmg,
+        "poison": poison,
+        "milled": milled,
         "attacker_died": attacker.get("alive") is False,
         "blockers_died": [b.get("alive") is False for b in blockers],
         "life_gained": lifegain,
+        "death_trigger_review": any(t.get("alive") is False for t in [attacker, *blockers]),
     }
 
 
@@ -1539,7 +1734,7 @@ def _affected_seat(atype: str, action: dict) -> int | None:
     """Seat whose loss conditions a mutation can change: the target for
     life/counter, the RECEIVER for cmd. None for turn/eliminate (eliminate sets
     its own cause in _apply_mutation)."""
-    if atype in ("life", "counter"):
+    if atype in ("life", "counter", "momir_effect"):
         return _coerce_int(action.get("seat_id"))
     if atype == "cmd":
         return _coerce_int(action.get("receiver_seat_id"))

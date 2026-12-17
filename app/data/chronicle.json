@@ -1,5 +1,21 @@
 [
   {
+    "version": "5.0.1",
+    "date": "2026-12-16",
+    "added": [
+      "Momir effect controls track milling, library corrections, life, poison and custom creature tokens, with explicit resolution for conditional Oracle text and damage replacements."
+    ],
+    "refined": [
+      "Ordinary keyword combat handles infect, simultaneous damage, first/double strike, lifelink, trample and indestructible. Szadek’s verified combat-damage replacement mills without dealing damage.",
+      "Removed creatures leave the active battlefield; removal history distinguishes destruction, sacrifice, exile and bounce, with bookkeeping undo and death-trigger reminders."
+    ],
+    "resolved": [
+      "Tapped creatures rotate 90 degrees clockwise within reserved card space on the table and phone.",
+      "Indestructible creatures still die to zero toughness; infect does not reduce simultaneous opposing combat damage."
+    ],
+    "archivist_note": "Focused Momir patch with no schema changes. Unsupported or ambiguous rules require explicit player resolution; this is not a complete Magic rules engine."
+  },
+  {
     "version": "5.0.0",
     "date": "2026-12-16",
     "added": [

@@ -2,9 +2,15 @@
 
 Self-hosted web application for managing a physical Magic: The Gathering collection. (Identifies as **Cartarch** in user-facing UI as of v3.27.6; the in-repo project identifier was aligned to `cartarch` app-side on 2026-07-06. Some infrastructure names may still carry the old identifier pending the full rename near actual public launch.)
 
-**Current version: v5.0.0** · [Platform repo](https://github.com/jasonvandeventer/vanfreckle-platform)
+**Current version: v5.0.1** · [Platform repo](https://github.com/jasonvandeventer/vanfreckle-platform)
 
 ---
+
+## Momir gameplay (v5.0.1)
+
+Tapped creatures turn 90° clockwise without covering neighboring cards. Removed creatures move to history with their removal reason and a bookkeeping undo; death triggers remain explicit player decisions. Existing games retain stable token identities.
+
+Combat resolves supported keywords automatically, including infect and simultaneous first/double-strike damage. Exact Szadek Oracle replacement text mills instead of dealing player damage (no lifelink or poison from replaced damage). Conditional, unfamiliar and competing effects require review; use **Replacement / manual damage** to suppress automatic damage, then the effect controls for milling, life, poison, library corrections and tokens. Undead Alchemist and other board-wide replacements require explicit manual resolution. Token creation supports numeric power/toughness and listed keywords, not arbitrary scripted abilities. Physical-library games resolve milling with real cards.
 
 ## Engineering
 
